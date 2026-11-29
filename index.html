@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coğrafya 3B & Etkileşimli Model Atölyesi</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --card: #ffffff;
+      --ink: #1c2b2d;
+      --muted: #5b6b6d;
+      --line: #d7ded9;
+      --accent: #0e7c86;
+      --accent-dark: #095860;
+      --g9: #2e7d32;
+      --g10: #0e7c86;
+      --g11: #b4531f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 18px 64px;
+    }
+    header {
+      border-bottom: 3px solid var(--ink);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+    }
+    .eyebrow {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.6rem, 3.5vw, 2.3rem);
+      letter-spacing: -0.5px;
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 650px;
+    }
+
+    /* Filtre ve Arama Barı */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab:hover { border-color: var(--accent); color: var(--accent); }
+    .tab.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+    .search-box {
+      flex: 1 1 240px;
+      max-width: 320px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 9px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: var(--card);
+      color: var(--ink);
+    }
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    /* Kart Izgarası */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(20, 40, 40, 0.04);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(20, 40, 40, 0.09);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .grade-badge {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 6px;
+      color: #fff;
+    }
+    .g-9 { background: var(--g9); }
+    .g-10 { background: var(--g10); }
+    .g-11 { background: var(--g11); }
+    .type-tag {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.18rem;
+    }
+    .card p {
+      margin: 0 0 18px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .btn {
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 10px 14px;
+      border-radius: 10px;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: var(--accent-dark); }
+    .btn.disabled {
+      background: #e3e7e5;
+      color: #7c8b8d;
+      pointer-events: none;
+    }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="eyebrow">9 · 10 · 11. Sınıf Coğrafya</div>
+        <h1>3B & Etkileşimli Coğrafya Atölyesi</h1>
+        <p class="subtitle">
+          Derslerde işlediğimiz yer şekilleri, atmosfer olayları ve beşerî sistemlerin 3 boyutlu modellerine ve etkileşimli kesitlerine buradan 7/24 ulaşabilirsiniz.
+        </p>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="tabs" id="gradeTabs">
+        <button class="tab active" data-grade="all">Tümü</button>
+        <button class="tab" data-grade="9">9. Sınıf</button>
+        <button class="tab" data-grade="10">10. Sınıf</button>
+        <button class="tab" data-grade="11">11. Sınıf</button>
+      </div>
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Konu veya kavram ara (örn. obruk, fay)..." />
+      </div>
+    </div>
+
+    <div class="grid" id="cardsGrid"></div>
+
+    <footer>
+      <span>Coğrafya Dersi Dijital Öğrenme Materyalleri</span>
+      <span>Akıllı Tahta & Mobil Uyumlu</span>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // YENİ MODEL EKLEMEK İÇİN SADECE BU LİSTEYE YENİ BİR OBJE EKLEMENİZ YETERLİ
+    // =========================================================================
+    const modeller = [
+      {
+        sinif: "10",
+        tur: "Etkileşimli Kesit",
+        baslik: "Obruk (Çökme Dolini) Oluşumu",
+        aciklama: "Karstik arazilerde kimyasal çözünme, yeraltı su seviyesinin çekilmesi ve tavan çökmesinin 5 aşamalı etkileşimli simülasyonu.",
+        dosya: "modeller/OBRUK.html",
+        aktif: true
+      },
+      {
+        sinif: "10",
+        tur: "3B Model (Yakında)",
+        baslik: "Orojenez: Kıvrım ve Kırık Dağları",
+        aciklama: "Antiklinal, senklinal, horst ve graben sistemlerinin yan basınçlar altındaki 3 boyutlu oluşum mekanizması.",
+        dosya: "#",
+        aktif: false
+      },
+      {
+        sinif: "9",
+        tur: "3B Model (Yakında)",
+        baslik: "Dünya'nın Eksen Eğikliği ve Mevsimler",
+        aciklama: "21 Haziran, 21 Aralık ve ekinoks tarihlerinde güneş ışınlarının geliş açısı ve aydınlanma çemberinin 3B görünümü.",
+        dosya: "#",
+        aktif: false
+      },
+      {
+        sinif: "9",
+        tur: "3B Model (Yakında)",
+        baslik: "Atmosfer Katmanları ve Sıcaklık Değişimi",
+        aciklama: "Troposferden ekzosfere kadar gaz yoğunluğu, basınç ve sıcaklık profilinin etkileşimli kesiti.",
+        dosya: "#",
+        aktif: false
+      },
+      {
+        sinif: "11",
+        tur: "Etkileşimli Harita (Yakında)",
+        baslik: "Biyoçeşitlilik ve Büyük Biyomlar",
+        aciklama: "İklim kuşaklarına göre şekillenen kara biyomlarının (tundra, tayga, savan, çöl) küresel dağılışı ve adaptasyon özellikleri.",
+        dosya: "#",
+        aktif: false
+      }
+    ];
+
+    const grid = document.getElementById("cardsGrid");
+    const tabs = document.querySelectorAll(".tab");
+    const searchInput = document.getElementById("searchInput");
+
+    let aktifSinif = "all";
+    let aramaMetni = "";
+
+    function renderCards() {
+      grid.innerHTML = "";
+      const filtrelenmis = modeller.filter(m => {
+        const sinifUyumu = aktifSinif === "all" || m.sinif === aktifSinif;
+        const aramaUyumu =
+          m.baslik.toLowerCase().includes(aramaMetni) ||
+          m.aciklama.toLowerCase().includes(aramaMetni) ||
+          m.tur.toLowerCase().includes(aramaMetni);
+        return sinifUyumu && aramaUyumu;
+      });
+
+      if (filtrelenmis.length === 0) {
+        grid.innerHTML = `<p style="color:var(--muted); grid-column:1/-1;">Aramanızla eşleşen bir model bulunamadı.</p>`;
+        return;
+      }
+
+      filtrelenmis.forEach(m => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div>
+            <div class="card-top">
+              <span class="grade-badge g-${m.sinif}">${m.sinif}. Sınıf</span>
+              <span class="type-tag">${m.tur}</span>
+            </div>
+            <h2>${m.baslik}</h2>
+            <p>${m.aciklama}</p>
+          </div>
+          <a href="${m.dosya}" class="btn ${m.aktif ? "" : "disabled"}">
+            ${m.aktif ? "Modeli Aç →" : "Hazırlanıyor"}
+          </a>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    tabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        tabs.forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        aktifSinif = tab.dataset.grade;
+        renderCards();
+      });
+    });
+
+    searchInput.addEventListener("input", e => {
+      aramaMetni = e.target.value.trim().toLowerCase();
+      renderCards();
+    });
+
+    renderCards();
+  </script>
+</body>
+</html>
