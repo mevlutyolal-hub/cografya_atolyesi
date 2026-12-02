@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dünya'nın Eksen Eğikliği ve Mevsimler — 3B İnteraktif Model</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Three.js CDN Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at 50% 35%, #111c33 0%, #070d19 60%, #02040a 100%);
+            color: #f8fafc;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            outline: none;
+        }
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+        }
+        #labels-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+        .label-3d {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #f8fafc;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            transition: opacity 0.16s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .label-3d::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -5px;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid rgba(15, 23, 42, 0.92);
+        }
+        .label-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 7px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #f59e0b 0%, #34d399 33%, #38bdf8 66%, #a78bfa 100%);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #f59e0b;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.8);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D Projected Labels -->
+    <div id="labels-layer"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-sky-600 flex items-center justify-center shadow-lg shadow-emerald-500/25 flex-shrink-0">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path stroke-linecap="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight">Dünya'nın Eksen Eğikliği ve Mevsimler</h1>
+                        <p class="text-[11px] sm:text-xs font-medium text-slate-400">9. Sınıf Coğrafya • 23° 27' Eksen Eğikliği ve Yıllık Hareket</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+                    <div class="flex items-center bg-slate-800/90 rounded-xl p-1 border border-slate-700/80">
+                        <button data-cam="orbit" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 shadow-sm transition whitespace-nowrap">Yörünge (3B)</button>
+                        <button data-cam="earth" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap">Dünya Yakın</button>
+                        <button data-cam="top" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap">Kuzey Kutbu Üst</button>
+                    </div>
+
+                    <button id="btn-left-mobile" class="md:hidden px-2.5 py-2 rounded-xl bg-slate-800 text-emerald-300 font-semibold text-xs border border-slate-600/70">Katmanlar</button>
+                    <button id="btn-info-mobile" class="lg:hidden px-2.5 py-2 rounded-xl bg-slate-800 text-amber-300 font-semibold text-xs border border-slate-600/70">Ders Notu</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Left Panel: Toggles & Live Angles -->
+    <aside id="left-panel" class="fixed left-3 top-24 sm:top-20 z-20 w-64 sm:w-72 hud-panel rounded-2xl overflow-hidden hidden md:block">
+        <div id="left-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Görünüm ve Ölçümler</span>
+            </div>
+            <svg id="left-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="left-body" class="p-3.5 space-y-3 max-h-[58vh] overflow-y-auto">
+            <div class="space-y-1.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Görünüm Ayarları</p>
+
+                <button id="toggle-rays" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30 transition text-left">
+                    <span>☀️ Güneş Işınları</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-lines" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30 transition text-left">
+                    <span>🌐 Dönenceler & Eksen</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-sky-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-spin" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 hover:bg-emerald-500/30 transition text-left">
+                    <span>🔄 Günlük Dönüş (24 Saat)</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-labels" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/50 hover:bg-indigo-500/30 transition text-left">
+                    <span>🏷️ 3B Etiketler</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-indigo-400 text-slate-950 ml-1">Açık</span>
+                </button>
+            </div>
+
+            <!-- Live Solar Telemetry -->
+            <div class="pt-3 border-t border-slate-700/80 space-y-2">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Anlık Astronomik Veriler</p>
+
+                <div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/35">
+                    <p class="text-[10px] font-bold uppercase text-amber-300">Güneş Işınlarının Dik Düştüğü Yer</p>
+                    <p id="metric-zenith" class="text-xs font-extrabold text-white mt-0.5">23° 27' Kuzey (Yengeç Dönencesi)</p>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70">
+                    <p class="text-[10px] font-bold uppercase text-sky-300">Aydınlanma Çemberi Konumu</p>
+                    <p id="metric-terminator" class="text-[11.5px] font-semibold text-slate-200 mt-0.5">Kutup dairelerine teğet geçer.</p>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70">
+                    <p class="text-[10px] font-bold uppercase text-emerald-300">Türkiye (36°–42° K) Durumu</p>
+                    <p id="metric-turkey" class="text-[11.5px] font-semibold text-slate-200 mt-0.5">Yaz başlangıcı · En uzun gündüz yaşanır.</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Panel: Konu Özeti & Yarım Küre Kıyaslaması -->
+    <aside id="info-panel" class="fixed right-3 top-24 sm:top-20 z-20 w-[calc(100%-24px)] max-w-xs sm:max-w-sm hud-panel rounded-2xl overflow-hidden hidden lg:block">
+        <div id="info-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Mevsimsel Durum Özeti</span>
+            </div>
+            <svg id="info-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="info-body" class="p-3.5 text-xs leading-relaxed text-slate-300 space-y-2.5 max-h-[54vh] overflow-y-auto">
+            <!-- Active Date Card -->
+            <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35">
+                <div class="flex items-center justify-between mb-1">
+                    <span id="card-date-title" class="font-extrabold text-emerald-300 text-sm">21 Haziran (Yaz Gündönümü)</span>
+                    <span id="card-date-tag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-200">Solstis</span>
+                </div>
+                <p id="card-date-desc" class="text-slate-200 text-[11.5px]"></p>
+            </div>
+
+            <!-- Hemisphere Comparison -->
+            <div class="grid grid-cols-2 gap-2">
+                <div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/30">
+                    <p class="text-[10px] font-bold uppercase text-sky-300">Kuzey Yarım Küre</p>
+                    <p id="card-nh-season" class="text-sm font-extrabold text-white mt-0.5">Yaz Başlangıcı</p>
+                    <p id="card-nh-day" class="text-[11px] text-slate-300 mt-0.5">En uzun gündüz</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30">
+                    <p class="text-[10px] font-bold uppercase text-amber-300">Güney Yarım Küre</p>
+                    <p id="card-sh-season" class="text-sm font-extrabold text-white mt-0.5">Kış Başlangıcı</p>
+                    <p id="card-sh-day" class="text-[11px] text-slate-300 mt-0.5">En uzun gece</p>
+                </div>
+            </div>
+
+            <!-- Core Concept Note -->
+            <div class="p-2.5 rounded-xl bg-slate-800/75 border border-slate-700/70 space-y-1">
+                <p class="font-bold text-amber-300 text-[11px] uppercase">Eksen Eğikliği (23° 27') Olmasaydı?</p>
+                <p class="text-[11.5px] text-slate-300">Güneş ışınları yıl boyunca yalnızca Ekvator'a dik düşer, gece-gündüz süreleri dünyanın her yerinde daima 12 saat eşit olur ve <strong class="text-white">mevsimler oluşmazdı.</strong></p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom Orbit & Date Control Bar -->
+    <footer class="fixed bottom-3 left-0 right-0 z-20 px-2 sm:px-4 pointer-events-none">
+        <div class="max-w-4xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl p-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
+                <!-- Orbit Slider Row -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <div class="flex items-center justify-between sm:justify-start gap-2 min-w-[205px]">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Yörünge Konumu:</span>
+                        <span id="date-pill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500/25 text-amber-300 border border-amber-400/40">21 Haziran</span>
+                    </div>
+                    <div class="flex-1 flex items-center gap-3">
+                        <input id="slider-orbit" type="range" min="0" max="360" step="0.5" value="0" class="w-full">
+                        <span id="val-deg" class="text-xs font-extrabold text-emerald-300 w-10 text-right">0°</span>
+                    </div>
+                </div>
+
+                <!-- Playback & 4 Special Dates Buttons -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/70">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <button id="btn-play" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/25 transition">
+                            <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                            <span id="text-play">Yıllık Hareketi Oynat</span>
+                        </button>
+                    </div>
+
+                    <!-- 4 Special Dates -->
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        <button data-angle="0" class="date-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/60 transition">☀️ 21 Haziran</button>
+                        <button data-angle="90" class="date-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-slate-300 hover:text-white border border-slate-700 transition">🍂 23 Eylül</button>
+                        <button data-angle="180" class="date-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-slate-300 hover:text-white border border-slate-700 transition">❄️ 21 Aralık</button>
+                        <button data-angle="270" class="date-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-slate-300 hover:text-white border border-slate-700 transition">🌸 21 Mart</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Three.js Application -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // =========================================================================
+        // 1. CONSTANTS & ASTRONOMICAL CONFIGURATION
+        // =========================================================================
+        const TILT_RAD = THREE.MathUtils.degToRad(23.45); // 23° 27' Eksen Eğikliği
+        const ORBIT_A = 9.2;  // Elips yarı büyük eksen
+        const ORBIT_B = 8.4;  // Elips yarı küçük eksen
+        const EARTH_R = 1.45;
+
+        // Angle convention:
+        // 0°   -> Earth at +X (Right): North Pole tilted LEFT (-X, toward Sun) => 21 Haziran
+        // 90°  -> Earth at -Z (Back): Sideways => 23 Eylül
+        // 180° -> Earth at -X (Left): North Pole tilted LEFT (-X, away from Sun) => 21 Aralık
+        // 270° -> Earth at +Z (Front): Sideways => 21 Mart
+        let orbitDeg = 0;
+        let isPlaying = false;
+        let dailySpin = true;
+        let showRays = true;
+        let showLines = true;
+        let showLabels = true;
+        let followEarthCam = false;
+
+        let scene, camera, renderer, controls;
+        let earthSystem, earthTiltGroup, earthSphere, cloudsMesh;
+        let axisGroup, latitudeLinesGroup, raysGroup;
+        let sunMesh, sunGlow;
+        let labels = [];
+
+        const targetCamPos = new THREE.Vector3(0, 11.5, 19.5);
+        const targetLookAt = new THREE.Vector3(0, 0, 0);
+        let camLerp = false;
+
+        // =========================================================================
+        // 2. PROCEDURAL EARTH TEXTURE (CONTINENTS, OCEANS & LATITUDE LINES)
+        // =========================================================================
+        function createEarthTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Deep Ocean Gradient
+            const oceanGrad = ctx.createLinearGradient(0, 0, 0, 512);
+            oceanGrad.addColorStop(0, '#1e3a8a');
+            oceanGrad.addColorStop(0.5, '#0284c7');
+            oceanGrad.addColorStop(1, '#1e3a8a');
+            ctx.fillStyle = oceanGrad;
+            ctx.fillRect(0, 0, 1024, 512);
+
+            // Stylized Continents (Eurasia, Africa, Americas, Australia, Antarctica)
+            ctx.fillStyle = '#3f8f3d';
+            const continents = [
+                // North America
+                [[140,90],[260,85],[290,155],[240,215],[195,210],[150,150]],
+                // South America
+                [[265,245],[335,265],[355,340],[310,435],[280,420],[260,310]],
+                // Europe & Asia
+                [[475,85],[640,75],[830,95],[860,185],[760,235],[640,225],[570,190],[485,165]],
+                // Africa
+                [[475,190],[575,195],[615,275],[565,385],[515,380],[470,275]],
+                // Australia
+                [[770,310],[865,315],[875,380],[785,385]],
+                // Greenland
+                [[345,45],[415,40],[405,85],[355,85]]
+            ];
+
+            continents.forEach(poly => {
+                ctx.beginPath();
+                ctx.moveTo(poly[0][0], poly[0][1]);
+                for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            // Desert belts around Tropics (Sahara, Arabia, Australia)
+            ctx.fillStyle = '#d4a359';
+            ctx.beginPath(); ctx.ellipse(535, 225, 55, 22, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(820, 348, 32, 16, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Polar Ice Caps (North & South)
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, 1024, 34);
+            ctx.fillRect(0, 474, 1024, 38);
+
+            // Subtle Grid Lines
+            ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= 1024; x += 64) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            return tex;
+        }
+
+        function createLatitudeRing(latDeg, colorHex, lineWidth = 0.018) {
+            const latRad = THREE.MathUtils.degToRad(latDeg);
+            const r = (EARTH_R + 0.012) * Math.cos(latRad);
+            const y = (EARTH_R + 0.012) * Math.sin(latRad);
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(r, lineWidth, 8, 64),
+                new THREE.MeshBasicMaterial({ color: colorHex })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = y;
+            return ring;
+        }
+
+        // =========================================================================
+        // 3. BUILD 3D SOLAR SYSTEM & EARTH MODEL
+        // =========================================================================
+        function buildScene() {
+            // Starfield Background
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = new Float32Array(900 * 3);
+            for (let i = 0; i < 900 * 3; i++) {
+                starPos[i] = (Math.random() - 0.5) * 140;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.25 })));
+
+            // Central Sun
+            sunMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(2.1, 32, 32),
+                new THREE.MeshBasicMaterial({ color: 0xfde047 })
+            );
+            scene.add(sunMesh);
+
+            // Sun Corona Glow
+            sunGlow = new THREE.Mesh(
+                new THREE.SphereGeometry(2.55, 32, 32),
+                new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28 })
+            );
+            scene.add(sunGlow);
+
+            // PointLight at Sun center so Illumination Circle (Aydınlanma Çemberi) is 100% physically accurate!
+            const sunLight = new THREE.PointLight(0xffffff, 2.8, 60, 0.2);
+            scene.add(sunLight);
+
+            // Faint ambient fill so night side continents are still dimly visible to students
+            scene.add(new THREE.AmbientLight(0x1e293b, 0.42));
+
+            // Elliptical Orbit Path Ring (Ecliptic Plane)
+            const orbitPts = [];
+            for (let i = 0; i <= 128; i++) {
+                const a = (i / 128) * Math.PI * 2;
+                orbitPts.push(new THREE.Vector3(Math.cos(a) * ORBIT_A, 0, -Math.sin(a) * ORBIT_B));
+            }
+            const orbitLine = new THREE.Line(
+                new THREE.BufferGeometry().setFromPoints(orbitPts),
+                new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+            );
+            scene.add(orbitLine);
+
+            // Ecliptic Plane Reference Disc (Subtle)
+            const eclipticDisc = new THREE.Mesh(
+                new THREE.RingGeometry(ORBIT_B - 0.05, ORBIT_A + 0.05, 64),
+                new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.06, side: THREE.DoubleSide })
+            );
+            eclipticDisc.rotation.x = Math.PI / 2;
+            scene.add(eclipticDisc);
+
+            // Earth System Container (Moves along orbit)
+            earthSystem = new THREE.Group();
+            scene.add(earthSystem);
+
+            // Earth Axial Tilt Group: Tilted 23.45° toward -X (Left), staying parallel throughout orbit!
+            earthTiltGroup = new THREE.Group();
+            earthTiltGroup.rotation.z = TILT_RAD;
+            earthSystem.add(earthTiltGroup);
+
+            // Earth Sphere
+            earthSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(EARTH_R, 48, 48),
+                new THREE.MeshStandardMaterial({
+                    map: createEarthTexture(),
+                    roughness: 0.72,
+                    metalness: 0.05
+                })
+            );
+            earthTiltGroup.add(earthSphere);
+
+            // Rotation Axis Rod (Kuzey - Güney Ekseni)
+            axisGroup = new THREE.Group();
+            const axisRod = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.025, 0.025, EARTH_R * 2.9, 12),
+                new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+            );
+            const northTip = new THREE.Mesh(
+                new THREE.ConeGeometry(0.08, 0.22, 12),
+                new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+            );
+            northTip.position.y = EARTH_R * 1.45;
+            axisGroup.add(axisRod, northTip);
+            earthTiltGroup.add(axisGroup);
+
+            // Special Latitude Rings (Ekvator, Dönenceler, Kutup Daireleri)
+            latitudeLinesGroup = new THREE.Group();
+            latitudeLinesGroup.add(createLatitudeRing(0, 0xef4444, 0.022));      // Ekvator (Kırmızı)
+            latitudeLinesGroup.add(createLatitudeRing(23.45, 0xfacc15, 0.016));  // Yengeç Dönencesi (Sarı)
+            latitudeLinesGroup.add(createLatitudeRing(-23.45, 0xfacc15, 0.016)); // Oğlak Dönencesi (Sarı)
+            latitudeLinesGroup.add(createLatitudeRing(66.55, 0x38bdf8, 0.014));  // Kuzey Kutup Dairesi (Mavi)
+            latitudeLinesGroup.add(createLatitudeRing(-66.55, 0x38bdf8, 0.014)); //
