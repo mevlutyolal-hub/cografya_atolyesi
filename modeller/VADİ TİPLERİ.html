@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vadi Tipleri - 3B İnteraktif Model</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Three.js CDN Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0f172a 58%, #020617 100%);
+            color: #f8fafc;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            outline: none;
+        }
+        /* Glassmorphic Classroom HUD */
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+        }
+        /* 3D Projected Floating Labels */
+        #labels-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+        .label-3d {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #f8fafc;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            transition: opacity 0.16s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .label-3d::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -5px;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid rgba(15, 23, 42, 0.92);
+        }
+        .label-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        /* Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 7px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #38bdf8 0%, #f59e0b 55%, #34d399 100%);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #0284c7;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #0284c7;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- 3D WebGL Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D Projected Labels -->
+    <div id="labels-layer"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2 pointer-events-auto">
+            <div class="hud-panel rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col gap-2">
+                <!-- Row 1: Brand + Camera Presets + Quiz Mode Button -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-sky-500/25 flex-shrink-0">
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 18l5-10 4 6 4-8 5 12H3z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight">Vadi Tipleri - 3B İnteraktif Model</h1>
+                            <p class="text-[11px] font-medium text-slate-400">10. Sınıf Coğrafya • Akarsu Aşındırma Şekilleri</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+                        <!-- Camera Presets -->
+                        <div class="flex items-center bg-slate-800/90 rounded-xl p-1 border border-slate-700/80">
+                            <button data-cam="general" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 shadow-sm transition">3B Genel</button>
+                            <button data-cam="front" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Ön Kesit (Profil)</button>
+                            <button data-cam="top" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Üstten</button>
+                        </div>
+
+                        <!-- Quiz / Practice Mode Toggle -->
+                        <button id="btn-quiz-mode" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition flex-shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+                            </svg>
+                            <span id="text-quiz-btn">Uygulama Modu</span>
+                        </button>
+
+                        <!-- Mobile Panel Toggles -->
+                        <button id="btn-left-mobile" class="md:hidden px-2.5 py-2 rounded-xl bg-slate-800 text-sky-300 font-semibold text-xs border border-slate-600/70">Araçlar</button>
+                        <button id="btn-info-mobile" class="lg:hidden px-2.5 py-2 rounded-xl bg-slate-800 text-emerald-300 font-semibold text-xs border border-slate-600/70">Özet</button>
+                    </div>
+                </div>
+
+                <!-- Row 2: 5 Valley Tabs (Hidden in Quiz Mode) -->
+                <nav id="valley-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-slate-700/60">
+                    <!-- Injected via JS -->
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Left Panel: Visual Toggles & Quick Metrics -->
+    <aside id="left-panel" class="fixed left-3 top-36 sm:top-32 z-20 w-60 sm:w-64 hud-panel rounded-2xl overflow-hidden hidden md:block">
+        <div id="left-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Görünüm Ayarları</span>
+            </div>
+            <svg id="left-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="left-body" class="p-3 space-y-2.5">
+            <!-- Toggle: Profil Çizgisi -->
+            <button id="toggle-profile" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30 transition">
+                <span>〰️ Profil Çizgisi</span>
+                <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">Açık</span>
+            </button>
+
+            <!-- Toggle: 3B Etiketler -->
+            <button id="toggle-labels" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30 transition">
+                <span>🏷️ 3B Etiketler</span>
+                <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-sky-400 text-slate-950">Açık</span>
+            </button>
+
+            <!-- Toggle: Kayaç Katmanları -->
+            <button id="toggle-strata" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 hover:bg-emerald-500/30 transition">
+                <span>🪨 Kayaç Katmanları</span>
+                <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950">Açık</span>
+            </button>
+
+            <!-- Camera Tip -->
+            <div class="pt-2 border-t border-slate-700/70 text-[11px] text-slate-400 space-y-1">
+                <p>💡 <strong class="text-slate-200">İpucu:</strong> Vadinin kesit şeklini net görmek için üstteki <strong class="text-sky-300">Ön Kesit (Profil)</strong> butonuna tıkla.</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Panel: Konu Özeti (Hidden in Quiz Mode) -->
+    <aside id="info-panel" class="fixed right-3 top-36 sm:top-32 z-20 w-[calc(100%-24px)] max-w-xs sm:max-w-sm hud-panel rounded-2xl overflow-hidden hidden lg:block">
+        <div id="info-header" class="px-4 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Konu Özeti</span>
+            </div>
+            <svg id="info-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="info-body" class="p-3.5 text-xs leading-relaxed text-slate-300 space-y-2.5 max-h-[54vh] overflow-y-auto">
+            <!-- Mini SVG Cross-Section Diagram -->
+            <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 flex items-center gap-3">
+                <div id="info-svg-box" class="w-24 h-16 flex-shrink-0 rounded-lg bg-slate-800/80 flex items-center justify-center p-1 border border-slate-700">
+                    <!-- Dynamic SVG injected by JS -->
+                </div>
+                <div>
+                    <span id="info-profile-tag" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 mb-1">V Profili</span>
+                    <h2 id="info-title" class="text-sm font-extrabold text-white leading-tight">Çentik Vadi</h2>
+                </div>
+            </div>
+
+            <!-- Mechanism -->
+            <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/70">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-0.5">Oluşum Mekanizması</p>
+                <p id="info-mechanism" class="text-[11.5px] text-slate-200"></p>
+            </div>
+
+            <!-- Rock Structure -->
+            <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/70">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-0.5">Zemin / Kayaç Yapısı</p>
+                <p id="info-rock" class="text-[11.5px] text-slate-200"></p>
+            </div>
+
+            <!-- 2-Column Badges: Erosion Direction & Flow Speed -->
+            <div class="grid grid-cols-2 gap-2">
+                <div class="p-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
+                    <p class="text-[10px] font-bold uppercase text-emerald-300">Baskın Aşındırma</p>
+                    <p id="info-erosion" class="text-xs font-extrabold text-white mt-0.5">Derine</p>
+                </div>
+                <div class="p-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30">
+                    <p class="text-[10px] font-bold uppercase text-cyan-300">Akış Hızı</p>
+                    <p id="info-speed" class="text-xs font-extrabold text-white mt-0.5">Çok Hızlı</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Quiz Mode Panel (Visible ONLY in Uygulama Modu) -->
+    <section id="quiz-panel" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-20px)] max-w-2xl hud-panel rounded-2xl p-3.5 sm:p-4 hidden">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500/25 text-amber-300 border border-amber-400/40">Uygulama Modu</span>
+                <span id="quiz-progress" class="text-xs font-bold text-slate-300">Soru 1 / 5</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-400">Skor:</span>
+                <span id="quiz-score" class="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-extrabold text-xs border border-emerald-400/40">0 / 5</span>
+            </div>
+        </div>
+
+        <p id="quiz-question" class="text-xs sm:text-sm font-bold text-white mb-3">
+            3B modeli döndürüp ön kesitini inceleyin: Bu akarsu vadi tipi hangisidir?
+        </p>
+
+        <!-- 5 Choice Buttons -->
+        <div id="quiz-options" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-2.5">
+            <!-- Injected via JS -->
+        </div>
+
+        <!-- Instant Feedback Box -->
+        <div id="quiz-feedback" class="hidden p-2.5 rounded-xl text-xs font-medium mb-2.5"></div>
+
+        <!-- Next / Restart Controls -->
+        <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400 hidden sm:inline">🖱️ İpucu: Modeli 360° döndürerek profilini inceleyebilirsin.</span>
+            <div class="flex items-center gap-2 ml-auto">
+                <button id="btn-quiz-next" class="hidden px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs transition">
+                    Sonraki Soru →
+                </button>
+                <button id="btn-quiz-restart" class="hidden px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition">
+                    Yeniden Başla ↻
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bottom Formation Timeline Bar (Hidden in Quiz Mode) -->
+    <footer id="timeline-bar" class="fixed bottom-3 left-0 right-0 z-20 px-2 sm:px-4 pointer-events-none">
+        <div class="max-w-3xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl p-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
+                <div class="flex items-center gap-3">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 whitespace-nowrap">Oluşum Süreci:</span>
+                    <input id="slider-formation" type="range" min="0" max="100" step="0.5" value="100" class="w-full">
+                    <span id="val-formation" class="text-xs font-extrabold text-sky-300 w-10 text-right">100%</span>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-700/70">
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-play" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow-md transition">
+                            <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                            <span id="text-play">Oluşumu İzle</span>
+                        </button>
+                        <button id="btn-reset-anim" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition">
+                            Başa Al (%0)
+                        </button>
+                    </div>
+                    <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700">
+                        <button data-speed="0.5" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">0.5x</button>
+                        <button data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition">1x</button>
+                        <button data-speed="2" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">2x</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Error Toast -->
+    <div id="error-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden bg-rose-600 text-white px-5 py-3 rounded-xl shadow-xl text-sm font-semibold"></div>
+
+    <!-- Main 3D Three.js Application -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // =========================================================================
+        // 1. VALLEY METADATA (10th Grade Turkish Geography Curriculum)
+        // =========================================================================
+        const VALLEYS = [
+            {
+                id: 'centik',
+                name: 'Çentik Vadi',
+                shortName: '1. Çentik Vadi',
+                profileTag: 'V Profili • Tabansız',
+                mechanism: 'Akarsuyun eğimli yamaçlarda çok hızlı akarak yatağını şiddetle derine aşındırmasıyla oluşur. Düz bir vadi tabanı yoktur; yamaçlar doğrudan akarsu yatağında birleşir.',
+                rock: 'Genellikle aşınmaya karşı benzer direnç gösteren, eğimli ve yüksek arazi tabakaları.',
+                erosion: 'Derine Aşındırma',
+                speed: 'Çok Hızlı',
+                flowVel: 0.44,
+                svg: `<svg viewBox="0 0 100 60" class="w-full h-full">
+                        <path d="M5,12 L47,50 L53,50 L95,12 L95,58 L5,58 Z" fill="#475569"/>
+                        <path d="M5,12 L47,50 L53,50 L95,12" fill="none" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M46,48 L54,48 L52,51 L48,51 Z" fill="#38bdf8"/>
+                      </svg>`,
+                labels: [
+                    { text: 'V Profili', color: '#facc15', pos: [0, 2.3, 4.35] },
+                    { text: 'Dik Yamaç', color: '#34d399', pos: [-3.2, 3.8, 0.5] },
+                    { text: 'Derine Aşındırma (Tabansız)', color: '#38bdf8', pos: [0, 1.4, -0.5] }
+                ]
+            },
+            {
+                id: 'bogaz',
+                name: 'Boğaz (Yarma) Vadi',
+                shortName: '2. Boğaz (Yarma) Vadi',
+                profileTag: 'U Profili • Derin ve Dik',
+                mechanism: 'Akarsuların, akış yönlerine dik uzanan yüksek dağ sıralarını enine derin biçimde yarıp geçmesiyle oluşur. Yamaçlar çok dik ve uçurum şeklindedir.',
+                rock: 'Yükselen dirençli dağ sıraları ve sert ana kaya kütleleri.',
+                erosion: 'Şiddetli Derine',
+                speed: 'Hızlı ve Güçlü',
+                flowVel: 0.36,
+                svg: `<svg viewBox="0 0 100 60" class="w-full h-full">
+                        <path d="M5,10 L32,12 L37,50 L63,50 L68,12 L95,10 L95,58 L5,58 Z" fill="#475569"/>
+                        <path d="M5,10 L32,12 L37,50 L63,50 L68,12 L95,10" fill="none" stroke="#facc15" stroke-width="3" stroke-linejoin="round"/>
+                        <rect x="38" y="46" width="24" height="4" fill="#38bdf8"/>
+                      </svg>`,
+                labels: [
+                    { text: 'U Profili', color: '#facc15', pos: [0, 2.4, 4.35] },
+                    { text: 'Enine Yarılan Dağ Sırası', color: '#94a3b8', pos: [-3.6, 5.2, 0.0] },
+                    { text: 'Çok Dik Yamaçlar', color: '#38bdf8', pos: [2.2, 3.6, 1.5] }
+                ]
+            },
+            {
+                id: 'kanyon',
+                name: 'Kanyon Vadi',
+                shortName: '3. Kanyon Vadi',
+                profileTag: 'Basamaklı Profil',
+                mechanism: 'Yatay uzanan farklı dirençteki tortul tabakaların akarsu tarafından aşındırılmasıyla oluşur. Dirençsiz tabakalar çabuk aşınırken dirençli tabakalar basamak şeklinde kalır.',
+                rock: 'Yatay tortul tabakalar (kalker, kumtaşı, kiltaşı ardalanması).',
+                erosion: 'Derine + Seçici',
+                speed: 'Orta - Hızlı',
+                flowVel: 0.28,
+                svg: `<svg viewBox="0 0 100 60" class="w-full h-full">
+                        <path d="M5,12 L22,12 L22,22 L32,22 L32,34 L41,34 L41,50 L59,50 L59,34 L68,34 L68,22 L78,22 L78,12 L95,12 L95,58 L5,58 Z" fill="#9a3412"/>
+                        <path d="M5,12 L22,12 L22,22 L32,22 L32,34 L41,34 L41,50 L59,50 L59,34 L68,34 L68,22 L78,22 L78,12 L95,12" fill="none" stroke="#facc15" stroke-width="2.8"/>
+                        <rect x="42" y="46" width="16" height="4" fill="#22d3ee"/>
+                      </svg>`,
+                labels: [
+                    { text: 'Basamaklı Yamaç', color: '#facc15', pos: [-2.4, 3.6, 1.2] },
+                    { text: 'Yatay Tortul Tabakalar', color: '#fb923c', pos: [3.6, 2.7, 4.35] },
+                    { text: 'Derin Kanyon Tabanı', color: '#22d3ee', pos: [0.3, 1.5, -1.0] }
+                ]
+            },
+            {
+                id: 'asimetrik',
+                name: 'Asimetrik Vadi',
+                shortName: '4. Asimetrik Vadi',
+                profileTag: 'Farklı Eğimli Yamaçlar',
+                mechanism: 'Akarsu vadisinin iki yamacındaki kayaçların aşınmaya karşı direnci farklı olduğunda oluşur. Yumuşak kayaç tarafı kolayca aşınıp yatıklaşır, sert kayaç tarafı dik kalır.',
+                rock: 'Bir yamaçta sert/dirençli kayaç, diğer yamaçta yumuşak/dirençsiz kayaç.',
+                erosion: 'Derine + Yana',
+                speed: 'Orta',
+                flowVel: 0.25,
+                svg: `<svg viewBox="0 0 100 60" class="w-full h-full">
+                        <path d="M5,10 L28,14 L38,50 L52,50 L95,24 L95,58 L5,58 Z" fill="#475569"/>
+                        <path d="M5,10 L28,14 L38,50 L52,50 L95,24" fill="none" stroke="#facc15" stroke-width="3"/>
+                        <rect x="39" y="47" width="12" height="3.5" fill="#38bdf8"/>
+                      </svg>`,
+                labels: [
+                    { text: 'Sert Kayaç (Dik Yamaç)', color: '#f87171', pos: [-3.3, 4.3, 1.0] },
+                    { text: 'Yumuşak Kayaç (Eğimi Az)', color: '#34d399', pos: [3.3, 2.7, 1.0] },
+                    { text: 'Asimetrik Kesit', color: '#facc15', pos: [-0.4, 1.8, 4.35] }
+                ]
+            },
+            {
+                id: 'aluvyal',
+                name: 'Alüvyal Tabanlı Vadi',
+                shortName: '5. Alüvyal Tabanlı Vadi',
+                profileTag: 'Geniş Düz Tabanlı',
+                mechanism: 'Eğimin iyice azaldığı alanlarda akarsu derine değil yana doğru aşındırma yapar. Taşıdığı alüvyonları geniş vadi tabanında biriktirir ve menderesler çizerek akar.',
+                rock: 'Geniş ve kalın alüvyon (kum, kil, mil) birikim tabakası.',
+                erosion: 'Yana Aşındırma + Biriktirme',
+                speed: 'Yavaş',
+                flowVel: 0.12,
+                svg: `<svg viewBox="0 0 100 60" class="w-full h-full">
+                        <path d="M5,24 L20,44 L80,44 L95,24 L95,58 L5,58 Z" fill="#475569"/>
+                        <path d="M20,44 L80,44 L75,52 L25,52 Z" fill="#d6b47c"/>
+                        <path d="M5,24 L20,44 L80,44 L95,24" fill="none" stroke="#facc15" stroke-width="3"/>
+                        <rect x="40" y="42" width="20" height="3.5" fill="#38bdf8"/>
+                      </svg>`,
+                labels: [
+                    { text: 'Menderes (Büklüm)', color: '#38bdf8', pos: [1.3, 1.65, -0.5] },
+                    { text: 'Geniş Vadi Tabanı', color: '#34d399', pos: [-2.1, 1.65, 1.2] },
+                    { text: 'Alüvyon Birikimi', color: '#fbbf24', pos: [0, 1.05, 4.35] }
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // 2. GEOMETRY CONSTANTS & GLOBAL STATE
+        // =========================================================================
+        const BLOCK_W = 12.0;    // X: -6 .. +6 (Cross-section width)
+        const BLOCK_D = 8.4;     // Z: -4.2 (Upstream) .. +4.2 (Downstream / Front Cutaway)
+        const X_MIN = -BLOCK_W / 2;
+        const X_MAX = BLOCK_W / 2;
+        const Z_MIN = -BLOCK_D / 2;
+        const Z_MAX = BLOCK_D / 2;
+
+        const SEG_X = 88;
+        const SEG_Z = 56;
+        const WALL_SEGS_V = 18;
+
+        let activeValleyId = 'centik';
+        let formT = 1.0;          // 0.0 (initial terrain) -> 1.0 (fully formed valley)
+        let isPlaying = false;
+        let animSpeed = 1.0;
+
+        // Visual Toggles
+        let showProfileLine = true;
+        let showLabels = true;
+        let showStrata = true;
+
+        // Quiz Mode State
+        let quizActive = false;
+        let quizQueue = [];
+        let quizIndex = 0;
+        let quizScore = 0;
+        let quizAnswered = false;
+
+        // Three.js Objects
+        let scene, camera, renderer, controls;
+        let terrainGeo, terrainMesh;
+        let frontWallGeo, backWallGeo, leftWallGeo, rightWallGeo;
+        let riverGeo, riverMesh;
+        let profileTube = null;
+        let flowParticlesMesh, flowParticles = [];
+        let treeGroup, treeItems = [];
+        let activeLabels = [];
+
+        // Camera Presets (Front looks directly at Z = +4.2 cross-section!)
+        const CAM_PRESETS = {
+            general: { pos: [8.8, 7.6, 11.8], target: [0, 1.9, 0] },
+            front:   { pos: [0, 2.75, 14.2],  target: [0, 2.25, 0] },
+            top:     { pos: [0, 15.8, 2.4],   target: [0, 1.6, 0] }
+        };
+        let camLerp = false;
+        const targetCamPos = new THREE.Vector3(...CAM_PRESETS.general.pos);
+        const targetLookAt = new THREE.Vector3(...CAM_PRESETS.general.target);
+
+        // =========================================================================
+        // 3. MATHEMATICAL VALLEY PROFILES & GEOLOGICAL FUNCTIONS
+        // =========================================================================
+
+        function smoothstep(edge0, edge1, x) {
+            const v = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+            return v * v * (3 - 2 * v);
+        }
+
+        /**
+         * River centerline X(z, t) flowing from Z_MIN (back) to Z_MAX (front).
+         */
+        function getRiverX(mode, z, t) {
+            if (mode === 'centik') {
+                return 0.32 * Math.sin(z * 0.65);
+            }
+            if (mode === 'bogaz') {
+                return 0.16 * Math.sin(z * 0.45);
+            }
+            if (mode === 'kanyon') {
+                return 0.58 * Math.sin(z * 0.55 + 0.3);
+            }
+            if (mode === 'asimetrik') {
+                return -0.65 + 0.22 * Math.sin(z * 0.5);
+            }
+            if (mode === 'aluvyal') {
+                // Strong meandering (menderes) develops as t -> 1
+                const amp = 0.25 + t * 1.45;
+                return amp * Math.sin(z * 0.88 + 0.45);
+            }
+            return 0;
+        }
+
+        /**
+         * Longitudinal slope drop along Z (from upstream back to downstream front).
+         */
+        function getBaseRiverY(mode, z, t) {
+            const zFrac = (z - Z_MIN) / BLOCK_D; // 0 at back, 1 at front
+            if (mode === 'centik') {
+                const startY = 4.25 - zFrac * 0.55;
+                const endY = 1.45 - zFrac * 0.42;
+                return THREE.MathUtils.lerp(startY, endY, t);
+            }
+            if (mode === 'bogaz') {
+                const startY = 3.85 - zFrac * 0.25;
+                const endY = 1.32 - zFrac * 0.25;
+                return THREE.MathUtils.lerp(startY, endY, t);
+            }
+            if (mode === 'kanyon') {
+                const startY = 4.45 - zFrac * 0.15;
+                const endY = 1.25 - zFrac * 0.16;
+                return THREE.MathUtils.lerp(startY, endY, t);
+            }
+            if (mode === 'asimetrik') {
+                const startY = 3.75 - zFrac * 0.20;
+                const endY = 1.28 - zFrac * 0.20;
+                return THREE.MathUtils.lerp(startY, endY, t);
+            }
+            // Aluvyal: very low longitudinal slope
+            const startY = 2.65 - zFrac * 0.08;
+            const endY = 1.18 - zFrac * 0.06;
+            return THREE.MathUtils.lerp(startY, endY, t);
+        }
+
+        /**
+         * Half-width of the river channel at water level.
+         */
+        function getRiverHalfWidth(mode, t) {
+            if (mode === 'centik')    return 0.30;
+            if (mode === 'bogaz')     return 0.62;
+            if (mode === 'kanyon')    return 0.52;
+            if (mode === 'asimetrik') return 0.46;
+            if (mode === 'aluvyal')   return 0.55 + t * 0.35;
+            return 0.4;
+        }
+
+        /**
+         * Core 3D Terrain Height Function H(mode, x, z, t).
+         */
+        function getTerrainY(mode, x, z, t) {
+            const rX = getRiverX(mode, z, t);
+            const dx = x - rX;
+            const adx = Math.abs(dx);
+            const zFrac = (z - Z_MIN) / BLOCK_D;
+
+            // Subtle natural organic surface roughness (fades at front cutaway so profile is super crisp)
+            const frontFade = 1.0 - smoothstep(Z_MAX - 0.85, Z_MAX, z) * 0.72;
+            const noise = (0.16 * Math.sin(x * 1.1 + z * 0.9) + 0.11 * Math.cos(x * 1.9 - z * 1.5)) * frontFade;
+
+            // -----------------------------------------------------------------
+            // 1. ÇENTİK VADİ (Sharp V-profile, no flat floor)
+            // -----------------------------------------------------------------
+            if (mode === 'centik') {
+                const initH = 4.45 - zFrac * 0.55 + noise * 1.1;
+                const rY = getBaseRiverY(mode, z, 1.0);
+                // Pure steep V slope rising linearly from river center
+                const vSlope = Math.min(3.55, adx * 0.72);
+                const carvedH = rY + vSlope + noise * smoothstep(0.4, 2.2, adx) * 1.4;
+                return THREE.MathUtils.lerp(initH, carvedH, t);
+            }
+
+            // -----------------------------------------------------------------
+            // 2. BOĞAZ (YARMA) VADİ (High transverse mountain range + steep U-gorge)
+            // -----------------------------------------------------------------
+            if (mode === 'bogaz') {
+                // High mountain belt running across X, peaking in mid-block and staying tall at front cutaway
+                const ridgeEnvelope = 0.68 + 0.32 * Math.cos((z - 0.2) * 0.55);
+                const peakDetail = (0.45 * Math.sin(x * 0.85) * Math.cos(z * 0.65) + 0.28 * Math.cos(x * 1.7 + z)) * frontFade;
+                const mountainH = (4.65 * ridgeEnvelope) + peakDetail * smoothstep(1.2, 2.8, adx);
+
+                const initH = Math.max(2.6, mountainH);
+                const rY = getBaseRiverY(mode, z, 1.0);
+
+                // Steep U-shaped vertical gorge walls (flat narrow bottom of radius 0.75, then rapid vertical rise!)
+                const uProfile = smoothstep(0.68, 1.85, adx);
+                const carvedH = rY + (initH - rY) * Math.pow(uProfile, 0.82);
+                return THREE.MathUtils.lerp(initH, carvedH, t);
+            }
+
+            // -----------------------------------------------------------------
+            // 3. KANYON VADİ (Flat plateau + distinct horizontal stepped benches)
+            // -----------------------------------------------------------------
+            if (mode === 'kanyon') {
+                const plateauH = 4.55 - zFrac * 0.14 + noise * 0.25;
+                const rY = getBaseRiverY(mode, z, 1.0);
+                const totalDrop = plateauH - rY;
+
+                // 3 crisp stepped benches representing alternating hard & soft horizontal strata
+                const s1 = smoothstep(0.60, 0.88, adx); // Inner gorge wall (0 -> 0.34)
+                const s2 = smoothstep(1.45, 1.75, adx); // Middle bench wall (0.34 -> 0.68)
+                const s3 = smoothstep(2.45, 2.78, adx); // Upper rim cliff (0.68 -> 1.0)
+                const stepFactor = s1 * 0.35 + s2 * 0.33 + s3 * 0.32;
+
+                const carvedH = rY + totalDrop * stepFactor;
+                return THREE.MathUtils.lerp(plateauH, carvedH, t);
+            }
+
+            // -----------------------------------------------------------------
+            // 4. ASİMETRİK VADİ (Steep dark hard rock on left, gentle soft rock on right)
+            // -----------------------------------------------------------------
+            if (mode === 'asimetrik') {
+                const initH = 3.85 - zFrac * 0.18 + (x < 0 ? 0.35 : -0.15) + noise * 0.65;
+                const rY = getBaseRiverY(mode, z, 1.0);
+
+                let carvedH;
+                if (dx < 0) {
+                    // Left side: SERT KAYAÇ -> very steep rugged wall
+                    const steepRise = Math.min(3.35, Math.pow(adx, 0.92) * 1.18);
+                    const crag = 0.28 * Math.sin(z * 1.4 + x * 1.8) * smoothstep(0.5, 2.2, adx) * frontFade;
+                    carvedH = rY + steepRise + crag;
+                } else {
+                    // Right side: YUMUŞAK KAYAÇ -> wide, gentle low-angle slope
+                    const gentleRise = Math.min(2.35, adx * 0.34);
+                    carvedH = rY + gentleRise + noise * 0.45 * smoothstep(0.6, 2.5, adx);
+                }
+                return THREE.MathUtils.lerp(initH, carvedH, t);
+            }
+
+            // -----------------------------------------------------------------
+            // 5. ALÜVYAL TABANLI VADİ (Wide flat alluvial floor + meandering river)
+            // -----------------------------------------------------------------
+            if (mode === 'aluvyal') {
+                const initH = 2.85 - zFrac * 0.08 + noise * 0.4;
+                const rY = getBaseRiverY(mode, z, 1.0);
+
+                // Wide flat floodplain centered around X = 0 (width ~ 6.4 units)
+                const valleyEdge = smoothstep(2.95, 4.75, Math.abs(x));
+                const floodPlainY = rY + 0.22;
+
+                // Subtle shallow riverbed depression following the meandering river
+                const riverCut = 1.0 - smoothstep(0.45, 1.15, adx);
+                const carvedH = floodPlainY + valleyEdge * (1.42 + noise * 0.65) - riverCut * 0.22;
+                return THREE.MathUtils.lerp(initH, carvedH, t);
+            }
+
+            return 2.0;
+        }
+
+        // =========================================================================
+        // 4. BUILD 3D DIORAMA MESHES
+        // =========================================================================
+
+        function buildDiorama() {
+            // Pedestal Base
+            const pedestal = new THREE.Mesh(
+                new THREE.BoxGeometry(BLOCK_W + 0.34, 0.36, BLOCK_D + 0.34),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.72, metalness: 0.2 })
+            );
+            pedestal.position.y = -0.18;
+            pedestal.receiveShadow = true;
+            scene.add(pedestal);
+
+            // Top Dynamic Terrain Mesh
+            terrainGeo = new THREE.PlaneGeometry(BLOCK_W, BLOCK_D, SEG_X, SEG_Z);
+            terrainGeo.rotateX(-Math.PI / 2);
+            terrainGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(terrainGeo.attributes.position.count * 3), 3));
+
+            terrainMesh = new THREE.Mesh(
+                terrainGeo,
+                new THREE.MeshStandardMaterial({
+                    vertexColors: true,
+                    roughness: 0.88,
+                    metalness: 0.03,
+                    flatShading: true
+                })
+            );
+            terrainMesh.castShadow = true;
+            terrainMesh.receiveShadow = true;
+            scene.add(terrainMesh);
+
+            // 4 Solid Geological Cutaway Walls
+            const wallMat = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.92,
+                flatShading: true,
+                side: THREE.DoubleSide
+            });
+
+            frontWallGeo = createWallGeo(SEG_X, WALL_SEGS_V);
+            backWallGeo  = createWallGeo(SEG_X, WALL_SEGS_V);
+            leftWallGeo  = createWallGeo(SEG_Z, WALL_SEGS_V);
+            rightWallGeo = createWallGeo(SEG_Z, WALL_SEGS_V);
+
+            scene.add(new THREE.Mesh(frontWallGeo, wallMat));
+            scene.add(new THREE.Mesh(backWallGeo, wallMat));
+            scene.add(new THREE.Mesh(leftWallGeo, wallMat));
+            scene.add(new THREE.Mesh(rightWallGeo, wallMat));
+
+            // Dynamic River Water Ribbon
+            riverGeo = new THREE.PlaneGeometry(1, 1, 2, 56);
+            riverMesh = new THREE.Mesh(
+                riverGeo,
+                new THREE.MeshStandardMaterial({
+                    color: 0x0ea5e9,
+                    emissive: 0x0369a1,
+                    emissiveIntensity: 0.32,
+                    roughness: 0.14,
+                    metalness: 0.15,
+                    transparent: true,
+                    opacity: 0.88,
+                    side: THREE.DoubleSide
+                })
+            );
+            scene.add(riverMesh);
+
+            // Animated Flow / Whitewater Particles
+            const P_COUNT = 160;
+            const pGeo = new THREE.CapsuleGeometry(0.038, 0.18, 4, 6);
+            pGeo.rotateX(Math.PI / 2); // Align along Z flow direction
+            const pMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 });
+            flowParticlesMesh = new THREE.InstancedMesh(pGeo, pMat, P_COUNT);
+            for (let i = 0; i < P_COUNT; i++) {
+                flowParticles.push({
+                    zFrac: Math.random(),
+                    xOffset: (Math.random() - 0.5) * 1.4,
+                    speedMul: 0.8 + Math.random() * 0.45
+                });
+            }
+            scene.add(flowParticlesMesh);
+
+            // Procedural Trees Pool
+            treeGroup = new THREE.Group();
+            scene.add(treeGroup);
+            buildTreePool();
+        }
+
+        function createWallGeo(segsH, segsV) {
+            const g = new THREE.PlaneGeometry(1, 1, segsH, segsV);
+            g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+            return g;
+        }
+
+        function createLowPolyTree(scale = 1, isBroad = false) {
+            const g = new THREE.Group();
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.035 * scale, 0.06 * scale, 0.28 * scale, 5),
+                new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+            );
+            trunk.position.y = 0.14 * scale;
+            g.add(trunk);
+
+            const foliage = isBroad
+                ? new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(0.24 * scale, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.85, flatShading: true })
+                )
+                : new THREE.Mesh(
+                    new THREE.ConeGeometry(0.23 * scale, 0.62 * scale, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85, flatShading: true })
+                );
+            foliage.position.y = isBroad ? 0.38 * scale : 0.50 * scale;
+            foliage.castShadow = true;
+            g.add(foliage);
+            return g;
+        }
+
+        function buildTreePool() {
+            // Deterministic scatter across block
+            const coords = [
+                [-4.8, -3.2], [-3.8, -2.5], [-2.9, -3.3], [-4.5, -1.2], [-3.3, -0.4],
+                [-4.9, 0.8], [-3.6, 1.9], [-4.4, 2.9], [-2.5, 2.5], [-1.9, -1.6],
+                [4.7, -3.1], [3.6, -2.4], [2.6, -3.2], [4.5, -1.0], [3.2, -0.2],
+                [4.8, 0.9], [3.5, 2.0], [4.3, 3.0], [2.4, 2.4], [1.9, -1.5],
+                [2.1, 0.6], [-2.2, 0.9], [3.9, -0.8], [-3.9, 0.2], [1.6, 2.8],
+                [-1.7, 2.9], [2.9, 1.1], [-2.8, -1.4]
+            ];
+            coords.forEach(([x, z], idx) => {
+                const sc = 0.78 + (idx % 4) * 0.12;
+                const mesh = createLowPolyTree(sc, idx % 3 === 0);
+                treeGroup.add(mesh);
+                treeItems.push({ mesh, x, z });
+            });
+        }
+
+        // =========================================================================
+        // 5. DYNAMIC TERRAIN, STRATA WALLS, RIVER & PROFILE UPDATES
+        // =========================================================================
+
+        // Reusable Palette Colors
+        const COL = {
+            grass:      new THREE.Color(0x3f8f3d),
+            grassLight: new THREE.Color(0x65a33b),
+            meadow:     new THREE.Color(0x529b41),
+            forest:     new THREE.Color(0x286b2e),
+            rockDark:   new THREE.Color(0x475569),
+            rockMid:    new THREE.Color(0x64748b),
+            rockLight:  new THREE.Color(0x94a3b8),
+            snow:       new THREE.Color(0xe2e8f0),
+            terracotta: new THREE.Color(0xb4532a),
+            ochre:      new THREE.Color(0xd98a3c),
+            limestone:  new THREE.Color(0xd6c7a9),
+            redSand:    new THREE.Color(0x8c3b20),
+            alluvium:   new THREE.Color(0xd2b482),
+            soilDark:   new THREE.Color(0x5c3d28),
+            softMarl:   new THREE.Color(0xb59b78),
+            hardBasalt: new THREE.Color(0x334155),
+            mutedEarth: new THREE.Color(0x6b5b4d)
+        };
+
+        function updateAllGeometry() {
+            const mode = activeValleyId;
+            const t = formT;
+
+            // 1. Update Top Terrain Surface Vertices & Biome/Rock Colors
+            const pos = terrainGeo.attributes.position;
+            const col = terrainGeo.attributes.color;
+            const c = new THREE.Color();
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                const y = getTerrainY(mode, x, z, t);
+                pos.setY(i, y);
+
+                const rX = getRiverX(mode, z, t);
+                const dx = x - rX;
+                const adx = Math.abs(dx);
+                const rHalfW = getRiverHalfWidth(mode, t);
+
+                if (mode === 'centik') {
+                    if (adx < rHalfW + 0.18) c.copy(COL.soilDark);
+                    else if (y > 4.0) c.copy(COL.rockMid).lerp(COL.forest, 0.45);
+                    else if (y > 2.6) c.copy(COL.forest);
+                    else c.copy(COL.grass);
+                } else if (mode === 'bogaz') {
+                    if (adx < rHalfW + 0.16) c.copy(COL.rockDark);
+                    else if (adx < 1.85 && t > 0.35) c.copy(COL.rockMid); // Steep sheer gorge cliffs
+                    else if (y > 4.35) c.copy(COL.snow).lerp(COL.rockLight, 0.35);
+                    else if (y > 3.55) c.copy(COL.rockMid);
+                    else c.copy(COL.forest);
+                } else if (mode === 'kanyon') {
+                    // Horizontal sedimentary rock colors matching the cutaway bands!
+                    if (y > 3.95) c.copy(COL.terracotta);
+                    else if (y > 3.15) c.copy(COL.ochre);
+                    else if (y > 2.25) c.copy(COL.limestone);
+                    else if (y > 1.50) c.copy(COL.redSand);
+                    else c.copy(COL.soilDark);
+                } else if (mode === 'asimetrik') {
+                    if (adx < rHalfW + 0.15) {
+                        c.copy(COL.soilDark);
+                    } else if (dx < 0) {
+                        // Left: Hard dark resistant rock
+                        c.copy(y > 3.3 ? COL.hardBasalt : COL.rockDark).lerp(COL.rockMid, 0.25);
+                    } else {
+                        // Right: Gentle green-covered soft rock
+                        c.copy(COL.grassLight).lerp(COL.softMarl, 0.18);
+                    }
+                } else {
+                    // Aluvyal Tabanlı Vadi
+                    if (adx < rHalfW + 0.22) c.copy(COL.alluvium);
+                    else if (Math.abs(x) < 3.05) c.copy(COL.meadow).lerp(COL.alluvium, 0.22);
+                    else c.copy(COL.forest);
+                }
+
+                col.setXYZ(i, c.r, c.g, c.b);
+            }
+            pos.needsUpdate = true;
+            col.needsUpdate = true;
+            terrainGeo.computeVertexNormals();
+
+            // 2. Update 4 Geological Cutaway Walls
+            updateCutawayWall(frontWallGeo, SEG_X, WALL_SEGS_V, (u) => [X_MIN + u * BLOCK_W, Z_MAX], mode, t);
+            updateCutawayWall(backWallGeo,  SEG_X, WALL_SEGS_V, (u) => [X_MAX - u * BLOCK_W, Z_MIN], mode, t);
+            updateCutawayWall(leftWallGeo,  SEG_Z, WALL_SEGS_V, (u) => [X_MIN, Z_MIN + u * BLOCK_D], mode, t);
+            updateCutawayWall(rightWallGeo, SEG_Z, WALL_SEGS_V, (u) => [X_MAX, Z_MAX - u * BLOCK_D], mode, t);
+
+            // 3. Update River Water Ribbon
+            updateRiverRibbon(mode, t);
+
+            // 4. Update Glowing Front Cross-Section Profile Line
+            updateProfileTube(mode, t);
+
+            // 5. Update Tree Positions & Visibility
+            updateTrees(mode, t);
+        }
+
+        function updateCutawayWall(geo, segsH, segsV, xzFn, mode, t) {
+            const pos = geo.attributes.position;
+            const col = geo.attributes.color;
+            const c = new THREE.Color();
+
+            let idx = 0;
+            for (let iy = 0; iy <= segsV; iy++) {
+                const vFrac = 1 - iy / segsV; // 1 at top edge, 0 at bottom base
+                for (let ix = 0; ix <= segsH; ix++) {
+                    const uFrac = ix / segsH;
+                    const [x, z] = xzFn(uFrac);
+                    const topY = getTerrainY(mode, x, z, t);
+                    const y = topY * vFrac;
+                    pos.setXYZ(idx, x, y, z);
+
+                    if (!showStrata) {
+                        // Uniform muted earth cutaway when Kayaç Katmanları toggle is OFF
+                        c.copy(COL.mutedEarth).lerp(COL.rockDark, 1 - vFrac * 0.7);
+                    } else if (mode === 'kanyon') {
+                        // Crisp horizontal sedimentary rock bands aligned with canyon benches
+                        if (y > 3.95) c.copy(COL.terracotta);
+                        else if (y > 3.15) c.copy(COL.ochre);
+                        else if (y > 2.25) c.copy(COL.limestone);
+                        else if (y > 1.50) c.copy(COL.redSand);
+                        else c.copy(COL.rockDark);
+                    } else if (mode === 'asimetrik') {
+                        // Contrasting geological boundary: Left = Dark Hard Rock, Right = Light Soft Rock
+                        const boundaryX = -0.65 + (y - 1.5) * 0.22; // Dipping contact plane
+                        if (x < boundaryX) {
+                            c.copy(y > 2.2 ? COL.hardBasalt : COL.rockDark);
+                        } else {
+                            c.copy(vFrac > 0.9 ? COL.soilDark : (y > 1.4 ? COL.softMarl : COL.limestone));
+                        }
+                    } else if (mode === 'aluvyal') {
+                        // Distinct Alluvial Fill Lens ("Alüvyon Tabakası") filling the broad valley floor!
+                        const inValleyFloor = Math.abs(x) < 3.45;
+                        const bedrockFloorY = 0.55 + Math.pow(Math.min(1, Math.abs(x) / 3.45), 2.4) * 0.95;
+                        if (inValleyFloor && y > bedrockFloorY && t > 0.25) {
+                            c.copy(COL.alluvium);
+                        } else if (vFrac > 0.91) {
+                            c.copy(COL.soilDark);
+                        } else {
+                            c.copy(y > 1.2 ? COL.rockMid : COL.rockDark);
+                        }
+                    } else {
+                        // Çentik & Boğaz: Uniform bedrock + subsoil + topsoil
+                        if (vFrac > 0.92) c.copy(COL.soilDark);
+                        else if (y > 2.6 + Math.sin(x * 0.4) * 0.15) c.copy(COL.rockMid);
+                        else c.copy(COL.rockDark);
+                    }
+
+                    col.setXYZ(idx, c.r, c.g, c.b);
+                    idx++;
+                }
+            }
+            pos.needsUpdate = true;
+            col.needsUpdate = true;
+            geo.computeVertexNormals();
+        }
+
+        function updateRiverRibbon(mode, t) {
+            const pos = riverGeo.attributes.position;
+            const halfW = getRiverHalfWidth(mode, t);
+            const segsZ = 56;
+            let idx = 0;
+
+            for (let iz = 0; iz <= segsZ; iz++) {
+                const z = Z_MIN + (iz / segsZ) * BLOCK_D;
+                const rX = getRiverX(mode, z, t);
+                const rY = getBaseRiverY(mode, z, t) + 0.11;
+                for (let ix = 0; ix <= 2; ix++) {
+                    const side = ix - 1; // -1, 0, +1
+                    pos.setXYZ(idx, rX + side * halfW, rY, z);
+                    idx++;
+                }
+            }
+            pos.needsUpdate = true;
+            riverGeo.computeVertexNormals();
+        }
+
+        function updateProfileTube(mode, t) {
+            if (profileTube) {
+                scene.remove(profileTube);
+                profileTube.geometry.dispose();
+                profileTube = null;
+            }
+            if (!showProfileLine) return;
+
+            const pts = [];
+            const samples = 64;
+            for (let i = 0; i <= samples; i++) {
+                const x = X_MIN + (i / samples) * BLOCK_W;
+                const y = getTerrainY(mode, x, Z_MAX, t) + 0.04;
+                pts.push(new THREE.Vector3(x, y, Z_MAX + 0.055));
+            }
+            const curve = new THREE.CatmullRomCurve3(pts);
+            profileTube = new THREE.Mesh(
+                new THREE.TubeGeometry(curve, 64, 0.055, 8, false),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            scene.add(profileTube);
+        }
+
+        function updateTrees(mode, t) {
+            const halfW = getRiverHalfWidth(mode, t);
+            for (const item of treeItems) {
+                // Hide trees in arid Kanyon Vadi so rock terraces remain crisp and unmistakable
+                if (mode === 'kanyon') {
+                    item.mesh.visible = false;
+                    continue;
+                }
+
+                const rX = getRiverX(mode, item.z, t);
+                const dx = item.x - rX;
+                const adx = Math.abs(dx);
+                const y = getTerrainY(mode, item.x, item.z, t);
+
+                // Keep trees out of river channel & off sheer rock walls
+                let visible = adx > halfW + 0.65;
+                if (mode === 'bogaz' && adx < 2.2) visible = false;
+                if (mode === 'asimetrik' && dx < -0.5 && adx < 2.4) visible = false;
+
+                item.mesh.visible = visible;
+                if (visible) {
+                    item.mesh.position.set(item.x, y - 0.04, item.z);
+                }
+            }
+        }
+
+        // =========================================================================
+        // 6. 3D PROJECTED FLOATING LABELS
+        // =========================================================================
+
+        function rebuildLabels() {
+            const layer = document.getElementById('labels-layer');
+            layer.innerHTML = '';
+            activeLabels = [];
+
+            const meta = VALLEYS.find(v => v.id === activeValleyId);
+            if (!meta) return;
+
+            meta.labels.forEach(item => {
+                const el = document.createElement('div');
+                el.className = 'label-3d';
+                el.innerHTML = `<span class="label-dot" style="background:${item.color}"></span><span>${item.text}</span>`;
+                el.style.display = (showLabels && !quizActive) ? 'flex' : 'none';
+                layer.appendChild(el);
+                activeLabels.push({ element: el, pos: new THREE.Vector3(...item.pos) });
+            });
+        }
+
+        function updateLabelsProjection() {
+            if (!showLabels || quizActive) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const v = new THREE.Vector3();
+
+            for (const lbl of activeLabels) {
+                v.copy(lbl.pos).project(camera);
+                if (v.z > 1) {
+                    lbl.element.style.opacity = '0';
+                } else {
+                    lbl.element.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+                    lbl.element.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+                    lbl.element.style.opacity = '1';
+                }
+            }
+        }
+
+        // =========================================================================
+        // 7. MODE SWITCHING & QUIZ MODE ("Uygulama Modu")
+        // =========================================================================
+
+        function selectValley(valleyId, resetFormationToFull = true) {
+            activeValleyId = valleyId;
+            if (resetFormationToFull) {
+                formT = 1.0;
+                isPlaying = false;
+                syncPlayUI();
+                document.getElementById('slider-formation').value = '100';
+                document.getElementById('val-formation').textContent = '100%';
+            }
+
+            // Update Tabs Highlight
+            document.querySelectorAll('.valley-tab').forEach(btn => {
+                const isAct = btn.dataset.id === valleyId;
+                btn.className = isAct
+                    ? 'valley-tab flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 shadow-md transition'
+                    : 'valley-tab flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition';
+            });
+
+            // Update Info Card
+            const meta = VALLEYS.find(v => v.id === valleyId);
+            if (meta) {
+                document.getElementById('info-svg-box').innerHTML = meta.svg;
+                document.getElementById('info-profile-tag').textContent = meta.profileTag;
+                document.getElementById('info-title').textContent = meta.name;
+                document.getElementById('info-mechanism').textContent = meta.mechanism;
+                document.getElementById('info-rock').textContent = meta.rock;
+                document.getElementById('info-erosion').textContent = meta.erosion;
+                document.getElementById('info-speed').textContent = meta.speed;
+            }
+
+            rebuildLabels();
+            updateAllGeometry();
+        }
+
+        // Quiz Mode Functions
+        function toggleQuizMode() {
+            quizActive = !quizActive;
+            const btnQuiz = document.getElementById('btn-quiz-mode');
+            const txtQuiz = document.getElementById('text-quiz-btn');
+            const tabs = document.getElementById('valley-tabs');
+            const infoPanel = document.getElementById('info-panel');
+            const timelineBar = document.getElementById('timeline-bar');
+            const quizPanel = document.getElementById('quiz-panel');
+
+            if (quizActive) {
+                txtQuiz.textContent = 'Keşif Moduna Dön';
+                btnQuiz.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 active:scale-95 text-white font-extrabold text-xs shadow-lg transition flex-shrink-0';
+                tabs.classList.add('hidden');
+                infoPanel.classList.add('hidden');
+                timelineBar.classList.add('hidden');
+                quizPanel.classList.remove('hidden');
+                activeLabels.forEach(l => l.element.style.display = 'none');
+                startQuizSession();
+            } else {
+                txtQuiz.textContent = 'Uygulama Modu';
+                btnQuiz.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition flex-shrink-0';
+                tabs.classList.remove('hidden');
+                if (window.innerWidth >= 1024) infoPanel.classList.remove('hidden');
+                timelineBar.classList.remove('hidden');
+                quizPanel.classList.add('hidden');
+                rebuildLabels();
+            }
+        }
+
+        function startQuizSession() {
+            // Shuffle all 5 valleys
+            quizQueue = [...VALLEYS].sort(() => Math.random() - 0.5);
+            quizIndex = 0;
+            quizScore = 0;
+            loadQuizQuestion();
+        }
+
+        function loadQuizQuestion() {
+            quizAnswered = false;
+            const current = quizQueue[quizIndex];
+            selectValley(current.id, true);
+
+            // Smoothly frame the 3D General view
+            targetCamPos.set(...CAM_PRESETS.general.pos);
+            targetLookAt.set(...CAM_PRESETS.general.target);
+            camLerp = true;
+
+            document.getElementById('quiz-progress').textContent = `Soru ${quizIndex + 1} / ${quizQueue.length}`;
+            document.getElementById('quiz-score').textContent = `${quizScore} / ${quizQueue.length}`;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+            document.getElementById('btn-quiz-next').classList.add('hidden');
+            document.getElementById('btn-quiz-restart').classList.add('hidden');
+
+            const optContainer = document.getElementById('quiz-options');
+            optContainer.innerHTML = '';
+
+            VALLEYS.forEach(v => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-opt px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-slate-600/80 transition text-left';
+                btn.textContent = v.name;
+                btn.dataset.id = v.id;
+                btn.addEventListener('click', () => handleQuizAnswer(v.id, btn));
+                optContainer.appendChild(btn);
+            });
+        }
+
+        function handleQuizAnswer(pickedId, clickedBtn) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+
+            const correct = quizQueue[quizIndex];
+            const isCorrect = pickedId === correct.id;
+            if (isCorrect) quizScore++;
+
+            document.getElementById('quiz-score').textContent = `${quizScore} / ${quizQueue.length}`;
+
+            // Color buttons
+            document.querySelectorAll('.quiz-opt').forEach(b => {
+                b.disabled = true;
+                if (b.dataset.id === correct.id) {
+                    b.className = 'quiz-opt px-3 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 border border-emerald-300 text-left';
+                } else if (b === clickedBtn && !isCorrect) {
+                    b.className = 'quiz-opt px-3 py-2.5 rounded-xl text-xs font-extrabold bg-rose-500 text-white border border-rose-300 text-left';
+                } else {
+                    b.className = 'quiz-opt px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-800/50 text-slate-500 border border-slate-700/50 text-left';
+                }
+            });
+
+            // Show feedback & reveal 3D labels
+            const fb = document.getElementById('quiz-feedback');
+            fb.classList.remove('hidden');
+            if (isCorrect) {
+                fb.className = 'p-2.5 rounded-xl text-xs font-medium mb-2.5 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200';
+                fb.innerHTML = `<strong class="text-emerald-300">✅ Doğru!</strong> ${correct.name}: ${correct.mechanism}`;
+            } else {
+                fb.className = 'p-2.5 rounded-xl text-xs font-medium mb-2.5 bg-rose-500/20 border border-rose-400/40 text-rose-200';
+                fb.innerHTML = `<strong class="text-rose-300">❌ Yanlış!</strong> Doğru cevap <strong class="text-white">${correct.name}</strong> olacaktı. ${correct.mechanism}`;
+            }
+
+            if (quizIndex < quizQueue.length - 1) {
+                document.getElementById('btn-quiz-next').classList.remove('hidden');
+            } else {
+                document.getElementById('btn-quiz-restart').classList.remove('hidden');
+            }
+        }
+
+        // =========================================================================
+        // 8. ANIMATION LOOP (FLOW PARTICLES + FORMATION PLAYBACK)
+        // =========================================================================
+
+        const dummy = new THREE.Object3D();
+
+        function animateScene(dt) {
+            // Formation Timeline Playback
+            if (isPlaying && !quizActive) {
+                formT += dt * 0.22 * animSpeed;
+                if (formT >= 1.0) {
+                    formT = 1.0;
+                    isPlaying = false;
+                    syncPlayUI();
+                }
+                document.getElementById('slider-formation').value = (formT * 100).toFixed(1);
+                document.getElementById('val-formation').textContent = `${Math.round(formT * 100)}%`;
+                updateAllGeometry();
+            }
+
+            // Animate River Flow Particles
+            const meta = VALLEYS.find(v => v.id === activeValleyId);
+            const baseSpeed = meta ? meta.flowVel : 0.25;
+            const halfW = getRiverHalfWidth(activeValleyId, formT);
+
+            for (let i = 0; i < flowParticles.length; i++) {
+                const p = flowParticles[i];
+                p.zFrac += baseSpeed * p.speedMul * dt * animSpeed;
+                if (p.zFrac > 1.0) p.zFrac -= 1.0;
+
+                const z = Z_MIN + p.zFrac * BLOCK_D;
+                const rX = getRiverX(activeValleyId, z, formT);
+                const nextZ = Math.min(Z_MAX, z + 0.22);
+                const nextX = getRiverX(activeValleyId, nextZ, formT);
+
+                const px = rX + p.xOffset * (halfW * 0.52);
+                const py = getBaseRiverY(activeValleyId, z, formT) + 0.14;
+                const yaw = Math.atan2(nextX - rX, nextZ - z);
+
+                dummy.position.set(px, py, z);
+                dummy.rotation.set(0, yaw, 0);
+                dummy.scale.set(1, 1, 0.75 + baseSpeed * 2.2);
+                dummy.updateMatrix();
+                flowParticlesMesh.setMatrixAt(i, dummy.matrix);
+            }
+            flowParticlesMesh.instanceMatrix.needsUpdate = true;
+        }
+
+        // =========================================================================
+        // 9. UI WIRING & INITIALIZATION
+        // =========================================================================
+
+        function syncPlayUI() {
+            document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
+            document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
+            document.getElementById('text-play').textContent = isPlaying ? 'Duraklat' : 'Oluşumu İzle';
+        }
+
+        function setToggleUI(btn, active, activeClasses, pillActiveClasses) {
+            const pill = btn.querySelector('.status-pill');
+            if (active) {
+                btn.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition ${activeClasses}`;
+                pill.textContent = 'Açık';
+                pill.className = `status-pill text-[10px] px-1.5 py-0.5 rounded ${pillActiveClasses}`;
+            } else {
+                btn.className = 'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-400 border border-slate-700 hover:bg-slate-700/80 transition';
+                pill.textContent = 'Kapalı';
+                pill.className = 'status-pill text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400';
+            }
+        }
+
+        function setupUI() {
+            // Build 5 Valley Tabs
+            const tabContainer = document.getElementById('valley-tabs');
+            VALLEYS.forEach(v => {
+                const btn = document.createElement('button');
+                btn.className = 'valley-tab';
+                btn.dataset.id = v.id;
+                btn.textContent = v.shortName;
+                btn.addEventListener('click', () => selectValley(v.id, true));
+                tabContainer.appendChild(btn);
+            });
+
+            // Camera Preset Buttons
+            const camBtns = document.querySelectorAll('.cam-btn');
+            camBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const preset = CAM_PRESETS[btn.dataset.cam];
+                    if (!preset) return;
+                    targetCamPos.set(...preset.pos);
+                    targetLookAt.set(...preset.target);
+                    camLerp = true;
+
+                    camBtns.forEach(b => {
+                        b.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+                    });
+                    btn.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 shadow-sm transition';
+                });
+            });
+
+            // Formation Timeline Slider
+            document.getElementById('slider-formation').addEventListener('input', (e) => {
+                isPlaying = false;
+                syncPlayUI();
+                formT = parseFloat(e.target.value) / 100;
+                document.getElementById('val-formation').textContent = `${Math.round(formT * 100)}%`;
+                updateAllGeometry();
+            });
+
+            // Play / Pause Formation
+            document.getElementById('btn-play').addEventListener('click', () => {
+                if (!isPlaying && formT >= 0.99) formT = 0.0;
+                isPlaying = !isPlaying;
+                syncPlayUI();
+            });
+
+            // Reset Formation to 0%
+            document.getElementById('btn-reset-anim').addEventListener('click', () => {
+                isPlaying = false;
+                formT = 0.0;
+                syncPlayUI();
+                document.getElementById('slider-formation').value = '0';
+                document.getElementById('val-formation').textContent = '0%';
+                updateAllGeometry();
+            });
+
+            // Speed Buttons
+            const speedBtns = document.querySelectorAll('.speed-btn');
+            speedBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    animSpeed = parseFloat(btn.dataset.speed);
+                    speedBtns.forEach(b => {
+                        b.className = 'speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+                    });
+                    btn.className = 'speed-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition';
+                });
+            });
+
+            // Visual Toggles
+            const btnProfile = document.getElementById('toggle-profile');
+            btnProfile.addEventListener('click', () => {
+                showProfileLine = !showProfileLine;
+                updateProfileTube(activeValleyId, formT);
+                setToggleUI(btnProfile, showProfileLine, 'bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30', 'bg-amber-400 text-slate-950');
+            });
+
+            const btnLabels = document.getElementById('toggle-labels');
+            btnLabels.addEventListener('click', () => {
+                showLabels = !showLabels;
+                activeLabels.forEach(l => l.element.style.display = (showLabels && !quizActive) ? 'flex' : 'none');
+                setToggleUI(btnLabels, showLabels, 'bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30', 'bg-sky-400 text-slate-950');
+            });
+
+            const btnStrata = document.getElementById('toggle-strata');
+            btnStrata.addEventListener('click', () => {
+                showStrata = !showStrata;
+                updateAllGeometry();
+                setToggleUI(btnStrata, showStrata, 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 hover:bg-emerald-500/30', 'bg-emerald-400 text-slate-950');
+            });
+
+            // Quiz Mode Controls
+            document.getElementById('btn-quiz-mode').addEventListener('click', toggleQuizMode);
+            document.getElementById('btn-quiz-next').addEventListener('click', () => {
+                quizIndex++;
+                loadQuizQuestion();
+            });
+            document.getElementById('btn-quiz-restart').addEventListener('click', startQuizSession);
+
+            // Collapsible Panels (Desktop & Mobile)
+            const leftPanel = document.getElementById('left-panel');
+            const leftBody = document.getElementById('left-body');
+            const leftChev = document.getElementById('left-chevron');
+            let leftCollapsed = false;
+
+            document.getElementById('left-header').addEventListener('click', () => {
+                if (window.innerWidth < 768) leftPanel.classList.add('hidden');
+                else {
+                    leftCollapsed = !leftCollapsed;
+                    leftBody.classList.toggle('hidden', leftCollapsed);
+                    leftChev.style.transform = leftCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+            document.getElementById('btn-left-mobile').addEventListener('click', () => {
+                leftPanel.classList.toggle('hidden');
+                leftBody.classList.remove('hidden');
+            });
+
+            const infoPanel = document.getElementById('info-panel');
+            const infoBody = document.getElementById('info-body');
+            const infoChev = document.getElementById('info-chevron');
+            let infoCollapsed = false;
+
+            document.getElementById('info-header').addEventListener('click', () => {
+                if (window.innerWidth < 1024) infoPanel.classList.add('hidden');
+                else {
+                    infoCollapsed = !infoCollapsed;
+                    infoBody.classList.toggle('hidden', infoCollapsed);
+                    infoChev.style.transform = infoCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+            document.getElementById('btn-info-mobile').addEventListener('click', () => {
+                if (quizActive) return;
+                infoPanel.classList.toggle('hidden');
+                infoBody.classList.remove('hidden');
+            });
+        }
+
+        function init() {
+            try {
+                const container = document.getElementById('canvas-container');
+
+                scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x0f172a, 0.014);
+
+                camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 140);
+                camera.position.set(...CAM_PRESETS.general.pos);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.12;
+                container.appendChild(renderer.domElement);
+
+                controls = new OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.06;
+                controls.maxPolarAngle = Math.PI / 2 - 0.03;
+                controls.minDistance = 6.0;
+                controls.maxDistance = 28;
+                controls.target.set(...CAM_PRESETS.general.target);
+                controls.addEventListener('start', () => { camLerp = false; });
+
+                // Studio & Natural Sunlight Lighting
+                const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.95);
+                hemi.position.set(0, 22, 0);
+                scene.add(hemi);
+
+                const sun = new THREE.DirectionalLight(0xfffbeb, 1.55);
+                sun.position.set(10, 17, 11);
+                sun.castShadow = true;
+                sun.shadow.mapSize.width = 2048;
+                sun.shadow.mapSize.height = 2048;
+                sun.shadow.camera.left = -10;
+                sun.shadow.camera.right = 10;
+                sun.shadow.camera.top = 10;
+                sun.shadow.camera.bottom = -10;
+                sun.shadow.bias = -0.0005;
+                scene.add(sun);
+
+                const rim = new THREE.DirectionalLight(0x38bdf8, 0.50);
+                rim.position.set(-10, 8, -10);
+                scene.add(rim);
+
+                // Ground Shadow Plane
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(70, 70),
+                    new THREE.ShadowMaterial({ opacity: 0.25 })
+                );
+                floor.rotation.x = -Math.PI / 2;
+                floor.position.y = -0.37;
+                floor.receiveShadow = true;
+                scene.add(floor);
+
+                buildDiorama();
+                setupUI();
+                selectValley('centik', true);
+
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                let lastTime = performance.now();
+                function animate(now) {
+                    requestAnimationFrame(animate);
+                    const dt = Math.min(0.05, (now - lastTime) / 1000);
+                    lastTime = now;
+
+                    if (camLerp) {
+                        camera.position.lerp(targetCamPos, 0.08);
+                        controls.target.lerp(targetLookAt, 0.08);
+                        if (camera.position.distanceTo(targetCamPos) < 0.05) camLerp = false;
+                    }
+
+                    controls.update();
+                    animateScene(dt);
+                    renderer.render(scene, camera);
+                    updateLabelsProjection();
+                }
+
+                requestAnimationFrame(animate);
+            } catch (err) {
+                console.error('3B Sahne Hatası:', err);
+                const box = document.getElementById('error-box');
+                box.textContent = '3B sahne başlatılırken bir hata oluştu. Lütfen WebGL desteğini kontrol edin.';
+                box.classList.remove('hidden');
+            }
+        }
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

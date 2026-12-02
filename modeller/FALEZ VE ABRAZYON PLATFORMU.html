@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Falez (Yalıyar) ve Abrazyon Platformu Oluşumu — 3B İnteraktif Model</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Three.js ES Module CDN Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at 50% 20%, #1e3a5f 0%, #0f172a 55%, #020617 100%);
+            color: #f8fafc;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            outline: none;
+        }
+        /* Dark Glassmorphism HUD Panels */
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+        }
+        /* 3D Projected HTML Floating Labels */
+        #labels-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+        .label-3d {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #f8fafc;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            transition: opacity 0.16s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .label-3d::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -5px;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid rgba(15, 23, 42, 0.92);
+        }
+        .label-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        /* Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 7px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #38bdf8 0%, #0ea5e9 40%, #f59e0b 75%, #ef4444 100%);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 19px;
+            height: 19px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #0284c7;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.14);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 19px;
+            height: 19px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #0284c7;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D Projected HTML Labels Layer -->
+    <div id="labels-layer"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <!-- Brand & Title -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center shadow-lg shadow-sky-500/25 flex-shrink-0">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 19h18M3 19V7h7l1 5-2 3 2 4M11 16c2-1 3.5 1 5.5 0s3-1 4.5 0"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight">Falez (Yalıyar) ve Abrazyon Platformu — 3B Model</h1>
+                        <p class="text-[11px] sm:text-xs font-medium text-slate-400">10. Sınıf Coğrafya • Gelgit Aralığında Kıyı Aşınım Düzlüğü</p>
+                    </div>
+                </div>
+
+                <!-- Camera Presets & Mobile Drawer Toggles -->
+                <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+                    <div class="flex items-center bg-slate-800/90 rounded-xl p-1 border border-slate-700/80">
+                        <button data-cam="general" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 shadow-sm transition whitespace-nowrap">3B Genel</button>
+                        <button data-cam="profile" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap">Yan Kesit (Profil)</button>
+                        <button data-cam="notch" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap">Platform &amp; Oyuk</button>
+                        <button data-cam="top" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap">Üstten</button>
+                    </div>
+
+                    <button id="btn-left-mobile" class="md:hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold text-xs border border-slate-600/70 transition">
+                        Kontroller
+                    </button>
+                    <button id="btn-info-mobile" class="lg:hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-xs border border-slate-600/70 transition">
+                        Ders Notu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Left Control Panel: Wave Intensity, Layer Toggles & Live Telemetry -->
+    <aside id="left-panel" class="fixed left-3 top-24 sm:top-20 z-20 w-64 sm:w-72 hud-panel rounded-2xl overflow-hidden hidden md:block">
+        <div id="left-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Kontroller ve Ölçümler</span>
+            </div>
+            <svg id="left-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="left-body" class="p-3.5 space-y-3 max-h-[58vh] overflow-y-auto">
+            <!-- Tide / Sea Level Control -->
+            <div class="bg-slate-800/80 p-2.5 rounded-xl border border-cyan-500/35 space-y-2">
+                <div class="flex items-center justify-between gap-1">
+                    <label for="slider-tide" class="text-xs font-bold text-cyan-200">🌓 Gelgit / Su Seviyesi</label>
+                    <span id="badge-platform-status" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/25 text-sky-300 border border-sky-400/40">Dalga Faleze Ulaşıyor</span>
+                </div>
+                <input id="slider-tide" type="range" min="0" max="100" step="1" value="88" class="w-full">
+                <div class="flex justify-between text-[10px] text-slate-400 font-medium">
+                    <span>Alçak Su</span>
+                    <span>Ortalama</span>
+                    <span>Yüksek Su</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <button id="btn-low-tide" class="py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 transition">Alçak Su (Platform)</button>
+                    <button id="btn-high-tide" class="py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/40 transition">Yüksek Su (Aşınma)</button>
+                </div>
+            </div>
+
+            <!-- Wave Intensity Slider -->
+            <div class="bg-slate-800/70 p-2.5 rounded-xl border border-slate-700/70">
+                <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                    <label for="slider-wave" class="text-slate-200">🌊 Dalga Şiddeti</label>
+                    <span id="val-wave" class="text-sky-300">Orta</span>
+                </div>
+                <input id="slider-wave" type="range" min="1" max="3" step="0.1" value="2" class="w-full">
+                <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-medium">
+                    <span>Sakin</span>
+                    <span>Orta</span>
+                    <span>Fırtınalı</span>
+                </div>
+            </div>
+
+            <!-- Layer Toggles -->
+            <div class="space-y-1.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Görünüm Katmanları</p>
+
+                <button id="toggle-ghost" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 hover:bg-cyan-500/30 transition text-left">
+                    <span>📐 İlk Kıyı Çizgisi (Referans)</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-underwater" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30 transition text-left">
+                    <span>🤿 Şeffaf Deniz (Su Altı)</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-sky-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-arrows" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30 transition text-left">
+                    <span>➡️ Aşındırma Okları</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-labels" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/50 hover:bg-indigo-500/30 transition text-left">
+                    <span>🏷️ 3B Etiketler</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-indigo-400 text-slate-950 ml-1">Açık</span>
+                </button>
+            </div>
+
+            <!-- Live Geological Telemetry -->
+            <div class="pt-3 border-t border-slate-700/80 space-y-2">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Canlı Jeolojik Ölçümler</p>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-slate-800/80 p-2 rounded-xl border border-slate-700/70">
+                        <p class="text-[10px] text-slate-400 font-semibold">Kıyı Gerilemesi</p>
+                        <p id="metric-retreat" class="text-sm font-extrabold text-cyan-300">0 m</p>
+                    </div>
+                    <div class="bg-slate-800/80 p-2 rounded-xl border border-slate-700/70">
+                        <p class="text-[10px] text-slate-400 font-semibold">Oyuk Derinliği</p>
+                        <p id="metric-notch" class="text-sm font-extrabold text-amber-300">0.0 m</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-slate-700/70">
+                    <span class="text-slate-400 font-semibold">Abrazyon Platformu:</span>
+                    <span id="metric-platform" class="text-emerald-300 font-extrabold">0 m</span>
+                </div>
+
+                <div class="p-2 rounded-xl bg-slate-800/80 border border-slate-700/70">
+                    <p class="text-[10px] font-semibold text-slate-400 uppercase">Baskın Süreç</p>
+                    <p id="metric-process" class="text-[11.5px] font-bold text-sky-300 mt-0.5">Dalga Çarpması ve Hidrolik Basınç</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Information Panel (2 Tabs: Konu Özeti & Özellikler & Türkiye) -->
+    <aside id="info-panel" class="fixed right-3 top-24 sm:top-20 z-20 w-[calc(100%-24px)] max-w-xs sm:max-w-sm hud-panel rounded-2xl overflow-hidden hidden lg:block">
+        <div id="info-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Ders Notu</span>
+            </div>
+            <svg id="info-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="info-body">
+            <!-- Two Tabs -->
+            <div class="grid grid-cols-2 p-1.5 bg-slate-900/70 border-b border-slate-700/70 gap-1">
+                <button id="tab-btn-summary" class="py-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 shadow-sm transition">
+                    Konu Özeti
+                </button>
+                <button id="tab-btn-turkey" class="py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition">
+                    Özellikler &amp; Türkiye
+                </button>
+            </div>
+
+            <!-- Tab 1: Konu Özeti (Dynamic per Stage) -->
+            <div id="tab-content-summary" class="p-3.5 text-xs leading-relaxed text-slate-300 space-y-2.5 max-h-[52vh] overflow-y-auto">
+                <div class="p-2.5 rounded-xl bg-sky-500/15 border border-sky-400/35">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span id="summary-stage-title" class="font-extrabold text-sky-300 text-xs">1. Yüksek Kıyı ve Dalga Çarpması</span>
+                        <span id="summary-stage-tag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/30 text-sky-200">%0 - %25</span>
+                    </div>
+                    <p id="summary-stage-desc" class="text-slate-200 text-[11.5px]"></p>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-slate-800/75 border border-slate-700/70 space-y-1.5">
+                    <p class="font-bold text-amber-300 text-[11px] uppercase tracking-wide">Falez ve Abrazyon Platformu</p>
+                    <p class="text-[11.5px]"><strong class="text-white">• Falez (Yalıyar):</strong> Yüksek kıyılarda dalgaların altını oymasıyla üstteki kütlenin çökmesi sonucu oluşan dik kıyı uçurumlarıdır.</p>
+                    <p class="text-[11.5px]"><strong class="text-white">• Abrazyon Platformu:</strong> Falezin gerilemesiyle tam <strong class="text-cyan-300">gelgit aralığında (deniz seviyesi hizasında)</strong> oluşan hafif eğimli kayalık düzlükdür. Alçak suda açıkta görülür, yüksek suda sığ su altında kalır.</p>
+                </div>
+            </div>
+
+            <!-- Tab 2: Özellikler & Türkiye -->
+            <div id="tab-content-turkey" class="hidden p-3.5 text-xs leading-relaxed text-slate-300 space-y-2.5 max-h-[52vh] overflow-y-auto">
+                <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30 space-y-1.5">
+                    <p class="font-extrabold text-amber-300 text-[11px] uppercase tracking-wide">Nerelerde Oluşur?</p>
+                    <p class="text-[11.5px]">• Dağların kıyıya <strong class="text-white">paralel uzandığı</strong> yüksek kıyılarda,</p>
+                    <p class="text-[11.5px]">• <strong class="text-white">Kıta sahanlığının dar</strong> ve kıyıların birden derinleştiği alanlarda,</p>
+                    <p class="text-[11.5px]">• Güçlü dalga enerjisinin doğrudan kıyıya ulaşabildiği bölgelerde yaygın görülür.</p>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 space-y-1">
+                    <p class="font-extrabold text-cyan-300 text-[11px] uppercase tracking-wide">Kıyı Taraçası (Kıyı Sekisi)</p>
+                    <p class="text-[11.5px]">Abrazyon platformu tektonik yükselmeyle yükselirse veya deniz seviyesi alçalırsa tamamen su üstünde kalır ve basamaklı <strong class="text-white">kıyı taraçasına (sekisine)</strong> dönüşür.</p>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30 space-y-1.5">
+                    <p class="font-extrabold text-emerald-300 text-[11px] uppercase tracking-wide">Türkiye'deki Başlıca Örnekler</p>
+                    <p class="text-[11.5px]"><strong class="text-white">• Antalya Falezleri (Akdeniz):</strong> Toros Dağları'nın kıyıya paralel uzandığı Antalya kent merkezindeki kalker/traverten falezler en bilinen örnektir.</p>
+                    <p class="text-[11.5px]"><strong class="text-white">• Doğu ve Batı Karadeniz Kıyıları:</strong> Kuzey Anadolu Dağları'nın kıyıdan hemen yükseldiği Sinop, Zonguldak, Trabzon ve Rize kıyılarında yaygın falezler bulunur.</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom Timeline & 4-Stage Control Bar -->
+    <footer class="fixed bottom-3 left-0 right-0 z-20 px-2 sm:px-4 pointer-events-none">
+        <div class="max-w-4xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl p-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
+                <!-- Progress Slider Row -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <div class="flex items-center justify-between sm:justify-start gap-2 min-w-[205px]">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Oluşum Süreci:</span>
+                        <span id="stage-pill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-500/25 text-sky-300 border border-sky-400/40">1. Yüksek Kıyı</span>
+                    </div>
+                    <div class="flex-1 flex items-center gap-3">
+                        <input id="slider-time" type="range" min="0" max="100" step="0.2" value="0" class="w-full">
+                        <span id="val-time" class="text-xs font-extrabold text-sky-300 w-10 text-right">0%</span>
+                    </div>
+                </div>
+
+                <!-- Playback & 4 Milestone Jump Buttons -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/70">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <button id="btn-play" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow-lg shadow-sky-500/25 transition">
+                            <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                            <span id="text-play">Oynat</span>
+                        </button>
+
+                        <button id="btn-reset" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition">
+                            Sıfırla
+                        </button>
+
+                        <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700">
+                            <button data-speed="0.5" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">0.5x</button>
+                            <button data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition">1x</button>
+                            <button data-speed="2" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">2x</button>
+                        </div>
+                    </div>
+
+                    <!-- 4 Stage Milestone Buttons -->
+                    <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                        <button data-jump="12" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-500/25 text-sky-200 border border-sky-400/50 transition">1. Yüksek Kıyı</button>
+                        <button data-jump="42" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-slate-300 hover:text-white border border-slate-700 transition">2. Oyuk Oluşumu</button>
+                        <button data-jump="70" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-amber-200 hover:text-white border border-amber-500/40 transition">3. Çökme ve Falez</button>
+                        <button data-jump="96" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-emerald-200 hover:text-white border border-emerald-500/40 transition">4. Gerileme ve Platform</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Error Fallback Toast (No alert()) -->
+    <div id="error-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden bg-rose-600 text-white px-5 py-3 rounded-xl shadow-xl text-sm font-semibold"></div>
+
+    <!-- Main 3D Three.js Application -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // =========================================================================
+        // 1. CONSTANTS & 4-STAGE CURRICULUM METADATA
+        // =========================================================================
+        const BLOCK_W = 13.0;     // X: -6.5 (inland) .. +6.5 (open sea)
+        const BLOCK_D = 7.4;      // Z: -3.7 (back) .. +3.7 (front cutaway)
+        const LOW_TIDE_Y  = 1.72; // Alçak Su (Platform tamamen açıkta)
+        const HIGH_TIDE_Y = 2.34; // Yüksek Su (Dalgalar doğrudan falez eteğine ve oyuğa ulaşır)
+        let currentSeaLevel = 2.26; // Varsayılan: Yüksek Su (dalgalar falezle birlikte karaya ilerler)
+        const CLIFF_TOP = 5.45;   // Landmass plateau top Y
+        const ORIG_EDGE_X = 0.85; // Initial cliff face X at t = 0
+
+        const STAGE_META = [
+            {
+                pill: '1. Yüksek Kıyı',
+                title: '1. Yüksek Kıyı ve Dalga Çarpması',
+                tag: '%0 - %25',
+                process: 'Dalga Çarpması ve Hidrolik Basınç',
+                desc: 'Kıta sahanlığının dar olduğu yüksek kıyılarda güçlü dalgalar doğrudan kıyı yamacının tabanına çarpar. Dalgaların taşıdığı çakıllar ve su basıncı, deniz seviyesindeki kayaçları aşındırmaya başlar.'
+            },
+            {
+                pill: '2. Oyuk Oluşumu',
+                title: '2. Dalga Aşındırma Oyuğu (Çentik)',
+                tag: '%25 - %50',
+                process: 'Dalga Aşındırma Oyuğu (Alt Oyma)',
+                desc: 'Yüksek su seviyesinde kıyı tabanına vuran dalgalar içbükey bir Dalga Aşındırma Oyuğu (çentik) açar. Altı oyulan üstteki ağır kaya kütlesi desteksiz kalır ve tepeden aşağıya doğru çatlaklar oluşur.'
+            },
+            {
+                pill: '3. Çökme ve Falez',
+                title: '3. Üst Kütlenin Çökmesi ve Falez (Yalıyar)',
+                tag: '%50 - %75',
+                process: 'Yer Çekimiyle Çökme ve Falez Oluşumu',
+                desc: 'Altı tamamen oyulan kaya kütlesi yer çekimine yenik düşerek kopar ve denize çöker. Geride neredeyse dik bir kıyı uçurumu olan Falez (Yalıyar) kalır; çöken bloklar etekte birikir.'
+            },
+            {
+                pill: '4. Gerileme ve Platform',
+                title: '4. Falezin Gerilemesi ve Abrazyon Platformu',
+                tag: '%75 - %100',
+                process: 'Kıyı Gerilemesi ve Aşınım Düzlüğü',
+                desc: 'Falez karaya doğru geriledikçe eteğinde tam gelgit hizasında geniş, hafif eğimli kayalık Abrazyon Platformu oluşur. Sol panelden Alçak Su seçerek platformu ve gelgit gölcüklerini açıkta görebilirsin.'
+            }
+        ];
+
+        // Global State
+        let simT = 0.0;            // 0.0 .. 1.0
+        let isPlaying = false;
+        let simSpeed = 1.0;
+        let waveIntensity = 2.0;   // 1.0 (Sakin) .. 3.0 (Fırtınalı)
+        let tideNorm = 0.88;       // 0.0 (Alçak Su) .. 1.0 (Yüksek Su - varsayılan)
+
+        let showGhost = true;
+        let isUnderwaterView = true;
+        let showArrows = true;
+        let showLabels = true;
+
+        // Three.js Objects
+        let scene, camera, renderer, controls;
+        let rockTex;
+        let cliffMesh = null;
+        let grassMesh = null;
+        let ghostMesh = null;
+        let crackLinesGroup;
+        let oceanGeo, oceanMesh, oceanMat, oceanFrontGlass;
+        let tidePoolsGroup;        // Shallow tide pools & pebbles visible on exposed abrasion platform
+        let foamMesh;
+        let sprayMesh, sprayData = [];
+        let fallingBlocks1 = [];   // Stage 3 collapse boulders
+        let fallingBlocks2 = [];   // Stage 4 collapse boulders
+        let trees = [];            // Pine trees & shrubs on cliff top
+        let waveArrowsGroup, collapseArrowsGroup;
+        let labels = [];
+
+        // Shared Materials
+        let matRock, matGrass, matBoulder;
+
+        // Camera Presets
+        const CAM_PRESETS = {
+            general: { pos: [9.4, 8.0, 12.6],  target: [0.0, 2.5, 0.0] },
+            profile: { pos: [-0.2, 3.0, 14.8], target: [-0.2, 2.5, 0.0] },
+            notch:   { pos: [3.6, 2.7, 6.2],   target: [-0.2, 2.2, 1.4] },
+            top:     { pos: [0.0, 16.5, 2.4],  target: [0.0, 2.0, 0.0] }
+        };
+        let camLerp = false;
+        const targetCamPos = new THREE.Vector3(...CAM_PRESETS.general.pos);
+        const targetLookAt = new THREE.Vector3(...CAM_PRESETS.general.target);
+
+        // =========================================================================
+        // 2. HELPERS & PROCEDURAL SEDIMENTARY STRATA TEXTURE
+        // =========================================================================
+
+        function smoothstep(e0, e1, x) {
+            const v = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+            return v * v * (3 - 2 * v);
+        }
+
+        /**
+         * Procedural CanvasTexture for coastal layered sedimentary / limestone cliff strata.
+         */
+        function createSedimentaryTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#a89f8d';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const layers = [
+                { y: 0,   h: 58, col: '#b8ae9c' },
+                { y: 58,  h: 68, col: '#998f7e' },
+                { y: 126, h: 64, col: '#ada392' },
+                { y: 190, h: 78, col: '#8c8272' },
+                { y: 268, h: 66, col: '#a39988' },
+                { y: 334, h: 82, col: '#7d7466' },
+                { y: 416, h: 96, col: '#696257' }
+            ];
+
+            layers.forEach(l => {
+                ctx.fillStyle = l.col;
+                ctx.fillRect(0, l.y, 512, l.h);
+
+                // Horizontal bedding plane
+                ctx.strokeStyle = 'rgba(30, 26, 22, 0.42)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, l.y);
+                for (let x = 0; x <= 512; x += 32) {
+                    ctx.lineTo(x, l.y + Math.sin(x * 0.035 + l.y) * 2.5);
+                }
+                ctx.stroke();
+
+                // Vertical cliff rock fractures
+                ctx.strokeStyle = 'rgba(28, 24, 20, 0.28)';
+                ctx.lineWidth = 2;
+                const off = (l.y * 1.9) % 85;
+                for (let x = off; x < 512; x += 88) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, l.y);
+                    ctx.lineTo(x + Math.sin(x + l.y) * 4, l.y + l.h);
+                    ctx.stroke();
+                }
+            });
+
+            // Grain noise
+            for (let i = 0; i < 2200; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(20,18,15,0.10)';
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(0.22, 0.22);
+            return tex;
+        }
+
+        function createPineTree(scale = 1, isShrub = false) {
+            const g = new THREE.Group();
+            if (isShrub) {
+                const s = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(0.26 * scale, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x3f8f3d, roughness: 0.88, flatShading: true })
+                );
+                s.scale.set(1.2, 0.72, 1.1);
+                s.position.y = 0.14 * scale;
+                s.castShadow = true;
+                g.add(s);
+                return g;
+            }
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.045 * scale, 0.08 * scale, 0.48 * scale, 5),
+                new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+            );
+            trunk.position.y = 0.24 * scale;
+            trunk.castShadow = true;
+            g.add(trunk);
+
+            const c1 = new THREE.Mesh(
+                new THREE.ConeGeometry(0.36 * scale, 0.78 * scale, 7),
+                new THREE.MeshStandardMaterial({ color: 0x1e6029, roughness: 0.85, flatShading: true })
+            );
+            c1.position.y = 0.72 * scale;
+            c1.castShadow = true;
+            g.add(c1);
+
+            const c2 = new THREE.Mesh(
+                new THREE.ConeGeometry(0.27 * scale, 0.62 * scale, 7),
+                new THREE.MeshStandardMaterial({ color: 0x2d7a36, roughness: 0.85, flatShading: true })
+            );
+            c2.position.y = 1.10 * scale;
+            c2.castShadow = true;
+            g.add(c2);
+            return g;
+        }
+
+        function make3DArrow(colorHex, length = 0.95) {
+            const g = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({
+                color: colorHex,
+                emissive: colorHex,
+                emissiveIntensity: 0.45,
+                roughness: 0.3
+            });
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, length * 0.62, 8), mat);
+            shaft.position.y = length * 0.31;
+            g.add(shaft);
+
+            const head = new THREE.Mesh(new THREE.ConeGeometry(0.16, length * 0.38, 10), mat);
+            head.position.y = length * 0.81;
+            g.add(head);
+            return g;
+        }
+
+        // =========================================================================
+        // 3. PARAMETRIC CLIFF PROFILE GENERATOR (NOTCH + RETREAT + ABRASION PLATFORM)
+        // =========================================================================
+
+        /**
+         * Computes the active cliff face X, notch depth, and builds the 2D X-Y cross-section
+         * polygon for the landmass + abrasion platform + seabed at any simT in [0, 1].
+         */
+        function getCliffState(t) {
+            // Stage 1 (0..0.25): cliffFaceX = 0.85, notchDepth = 0 -> 0.25
+            // Stage 2 (0.25..0.50): cliffFaceX = 0.85, notchDepth = 0.25 -> 1.50 (deep concave undercut!)
+            // Stage 3 (0.50..0.75): overhang 1 collapses! cliffFaceX retreats to -0.65, platform forms
+            // Stage 4 (0.75..1.00): overhang 2 collapses! cliffFaceX retreats to -2.10, wide tidal abrasion platform
+
+            let cliffFaceX = ORIG_EDGE_X;
+            let notchDepth = 0;
+            let platformEnd = ORIG_EDGE_X;
+
+            if (t < 0.52) {
+                cliffFaceX = ORIG_EDGE_X;
+                notchDepth = smoothstep(0.06, 0.51, t) * 1.48;
+                platformEnd = ORIG_EDGE_X + 0.35;
+            } else if (t < 0.78) {
+                cliffFaceX = -0.65;
+                notchDepth = smoothstep(0.62, 0.77, t) * 1.42;
+                platformEnd = ORIG_EDGE_X + 0.65;
+            } else {
+                cliffFaceX = -2.10;
+                notchDepth = smoothstep(0.84, 1.0, t) * 0.68;
+                platformEnd = ORIG_EDGE_X + 0.90;
+            }
+
+            return { cliffFaceX, notchDepth, platformEnd };
+        }
+
+        function buildCliffGeometryForT(t) {
+            const st = getCliffState(t);
+            const pts = [];
+
+            // Bottom-left & bottom-right corners
+            pts.push([-6.5, 0]);
+            pts.push([6.5, 0]);
+            // Deep seabed on far right
+            pts.push([6.5, 0.42]);
+            // Outer slope rising up to the seaward edge of the Abrasion Platform
+            pts.push([3.55, 0.82]);
+            pts.push([st.platformEnd, 1.80]); // Seaward edge of platform: above LOW_TIDE_Y (1.72), below HIGH_TIDE_Y (2.30)!
+
+            // Gently sloping rocky Abrasion Platform right in the tidal range (1.80 -> 2.10 at cliff foot)
+            const notchBaseX = st.cliffFaceX - st.notchDepth;
+            pts.push([st.cliffFaceX, 2.10]);
+
+            // Concave Wave-Cut Notch (Dalga Aşındırma Oyuğu) carved around High Tide (2.10 .. 2.85)
+            if (st.notchDepth > 0.04) {
+                pts.push([st.cliffFaceX - st.notchDepth * 0.65, 2.20]);
+                pts.push([notchBaseX, 2.45]);
+                pts.push([st.cliffFaceX - st.notchDepth * 0.72, 2.75]);
+                pts.push([st.cliffFaceX - st.notchDepth * 0.25, 2.95]);
+            }
+
+            // Steep vertical cliff face (Falez / Yalıyar) rising to CLIFF_TOP
+            pts.push([st.cliffFaceX, 3.05]);
+            pts.push([st.cliffFaceX - 0.05, 4.25]);
+            pts.push([st.cliffFaceX - 0.10, CLIFF_TOP]);
+
+            // Top plateau back to left edge
+            pts.push([-6.5, CLIFF_TOP]);
+
+            const shape = new THREE.Shape();
+            shape.moveTo(pts[0][0], pts[0][1]);
+            for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+            shape.closePath();
+
+            const geom = new THREE.ExtrudeGeometry(shape, { depth: BLOCK_D, bevelEnabled: false });
+            geom.translate(0, 0, -BLOCK_D / 2);
+
+            // Grass cap along top plateau
+            const grassW = (st.cliffFaceX - 0.10) - (-6.5);
+            const grassGeo = new THREE.BoxGeometry(Math.max(0.5, grassW), 0.22, BLOCK_D + 0.02);
+            grassGeo.translate(-6.5 + grassW / 2, CLIFF_TOP + 0.11, 0);
+
+            return { rockGeo: geom, grassGeo, state: st };
+        }
+
+        // =========================================================================
+        // 4. BUILD 3D COASTAL DIORAMA
+        // =========================================================================
+
+        function buildDiorama() {
+            rockTex = createSedimentaryTexture();
+
+            matRock = new THREE.MeshStandardMaterial({
+                map: rockTex,
+                roughness: 0.90,
+                metalness: 0.03
+            });
+            matGrass = new THREE.MeshStandardMaterial({
+                color: 0x3f8f3d,
+                roughness: 0.86,
+                flatShading: true
+            });
+            matBoulder = new THREE.MeshStandardMaterial({
+                map: rockTex,
+                color: 0xb5ab9a,
+                roughness: 0.92,
+                flatShading: true
+            });
+
+            // 1. Sleek Dark Pedestal
+            const pedestal = new THREE.Mesh(
+                new THREE.BoxGeometry(BLOCK_W + 0.45, 0.38, BLOCK_D + 0.45),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.72, metalness: 0.2 })
+            );
+            pedestal.position.y = -0.19;
+            pedestal.receiveShadow = true;
+            scene.add(pedestal);
+
+            // 2. Dynamic Cliff & Grass Meshes
+            cliffMesh = new THREE.Mesh(new THREE.BufferGeometry(), matRock);
+            cliffMesh.castShadow = true;
+            cliffMesh.receiveShadow = true;
+            scene.add(cliffMesh);
+
+            grassMesh = new THREE.Mesh(new THREE.BufferGeometry(), matGrass);
+            grassMesh.castShadow = true;
+            grassMesh.receiveShadow = true;
+            scene.add(grassMesh);
+
+            // 3. Original Coastline Reference Wireframe Ghost ("İlk Kıyı Çizgisi")
+            const origBuilt = buildCliffGeometryForT(0);
+            const ghostEdges = new THREE.EdgesGeometry(origBuilt.rockGeo, 18);
+            ghostMesh = new THREE.LineSegments(
+                ghostEdges,
+                new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.65 })
+            );
+            origBuilt.rockGeo.dispose();
+            origBuilt.grassGeo.dispose();
+            scene.add(ghostMesh);
+
+            // 4. Stress Crack Lines on Overhanging Rock (Visible in Stage 2 before collapse)
+            crackLinesGroup = new THREE.Group();
+            const crackMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            const crackPts = [
+                new THREE.Vector3(-0.65, CLIFF_TOP + 0.23, BLOCK_D / 2 + 0.03),
+                new THREE.Vector3(-0.62, 4.65, BLOCK_D / 2 + 0.03),
+                new THREE.Vector3(-0.68, 3.80, BLOCK_D / 2 + 0.03),
+                new THREE.Vector3(-0.64, 2.70, BLOCK_D / 2 + 0.03)
+            ];
+            const cTube = new THREE.Mesh(
+                new THREE.TubeGeometry(new THREE.CatmullRomCurve3(crackPts), 16, 0.045, 6, false),
+                crackMat
+            );
+            crackLinesGroup.add(cTube);
+
+            // Top surface crack running along Z at X = -0.65
+            const topCrack = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, BLOCK_D), crackMat);
+            topCrack.position.set(-0.65, CLIFF_TOP + 0.22, 0);
+            crackLinesGroup.add(topCrack);
+            scene.add(crackLinesGroup);
+
+            // 5. Collapsing Rock Boulders (Batch 1 for Stage 3 collapse, Batch 2 for Stage 4 collapse)
+            function createBoulderBatch(startX, count) {
+                const arr = [];
+                for (let i = 0; i < count; i++) {
+                    const r = 0.15 + (i % 3) * 0.06;
+                    const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), matBoulder);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    scene.add(mesh);
+
+                    const z = -2.9 + (i / (count - 1)) * 5.8 + (Math.sin(i * 3.1) * 0.25);
+                    const landX = startX + 0.45 + (i % 4) * 0.36;
+                    const frac = Math.max(0, Math.min(1, (landX - (-2.10)) / (1.75 - (-2.10))));
+                    const platformSurfaceY = 2.10 * (1 - frac) + 1.80 * frac;
+
+                    arr.push({
+                        mesh,
+                        startX: startX + (Math.sin(i * 2.2) * 0.35),
+                        startY: 3.4 + (i % 3) * 0.72,
+                        z,
+                        landX,
+                        landY: platformSurfaceY + r * 0.55, // Rests neatly on the sloping abrasion platform
+                        rot: [Math.sin(i) * 2.4, Math.cos(i) * 2.0, -2.2 - (i % 3) * 0.6],
+                        delay: (i % 4) * 0.04
+                    });
+                }
+                return arr;
+            }
+            fallingBlocks1 = createBoulderBatch(0.10, 15);
+            fallingBlocks2 = createBoulderBatch(-1.35, 13);
+
+            // 5b. Shallow Tide Pools (Gelgit Gölcükleri) & Small Pebbles on the Abrasion Platform
+            tidePoolsGroup = new THREE.Group();
+            const poolMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.35,
+                roughness: 0.1,
+                metalness: 0.25,
+                transparent: true,
+                opacity: 0.85
+            });
+            const poolSpecs = [
+                { x: -1.35, z: -1.8, rx: 0.52, rz: 0.36 },
+                { x: -0.95, z:  0.6, rx: 0.64, rz: 0.42 },
+                { x: -0.15, z: -0.9, rx: 0.58, rz: 0.38 },
+                { x:  0.25, z:  1.9, rx: 0.55, rz: 0.35 },
+                { x: -1.45, z:  2.2, rx: 0.46, rz: 0.32 }
+            ];
+            poolSpecs.forEach(ps => {
+                const pGeo = new THREE.CylinderGeometry(ps.rx, ps.rx, 0.03, 14);
+                pGeo.scale(1, 1, ps.rz / ps.rx);
+                const pool = new THREE.Mesh(pGeo, poolMat);
+                // Interpolate Y along the gently sloping platform (2.10 at -2.10 down to 1.80 at +1.75)
+                const frac = Math.max(0, Math.min(1, (ps.x - (-2.10)) / (1.75 - (-2.10))));
+                const py = 2.10 * (1 - frac) + 1.80 * frac + 0.015;
+                pool.position.set(ps.x, py, ps.z);
+                pool.userData.x = ps.x;
+                tidePoolsGroup.add(pool);
+            });
+            scene.add(tidePoolsGroup);
+
+            // 6. Pine Trees & Shrubs on the Cliff Top Plateau
+            const treeCoords = [
+                [-5.6, -2.5, 1.05, false], [-4.5, -1.8, 0.95, true],  [-5.2,  0.4, 1.10, false],
+                [-4.2,  2.1, 1.00, false], [-3.4, -2.6, 0.90, false], [-3.1,  1.2, 0.85, true],
+                [-2.6, -0.5, 1.05, false], [-2.5,  2.6, 0.95, false], [-1.5, -2.0, 0.90, false],
+                [-1.3,  0.9, 0.85, true],  [-0.2, -1.4, 0.95, false], [ 0.1,  1.8, 0.85, true]
+            ];
+            treeCoords.forEach(([tx, tz, sc, isShrub]) => {
+                const tr = createPineTree(sc, isShrub);
+                tr.position.set(tx, CLIFF_TOP + 0.20, tz);
+                scene.add(tr);
+                trees.push({ mesh: tr, x: tx });
+            });
+
+            // 7. Animated Translucent Ocean Surface ("Deniz")
+            oceanGeo = new THREE.PlaneGeometry(10.0, BLOCK_D - 0.02, 48, 24);
+            oceanGeo.rotateX(-Math.PI / 2);
+            oceanMat = new THREE.MeshStandardMaterial({
+                color: 0x0284c7,
+                emissive: 0x0369a1,
+                emissiveIntensity: 0.22,
+                roughness: 0.14,
+                metalness: 0.18,
+                transparent: true,
+                opacity: isUnderwaterView ? 0.54 : 0.90,
+                side: THREE.DoubleSide,
+                flatShading: true
+            });
+            oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+            oceanMesh.position.set(1.5, currentSeaLevel, 0);
+            oceanMesh.receiveShadow = true;
+            scene.add(oceanMesh);
+
+            // Front translucent sea cutaway glass pane
+            oceanFrontGlass = new THREE.Mesh(
+                new THREE.PlaneGeometry(10.0, 1.0),
+                new THREE.MeshStandardMaterial({
+                    color: 0x0369a1,
+                    roughness: 0.12,
+                    transparent: true,
+                    opacity: 0.32,
+                    side: THREE.DoubleSide
+                })
+            );
+            oceanFrontGlass.position.set(1.5, 1.15, BLOCK_D / 2 + 0.01);
+            scene.add(oceanFrontGlass);
+
+            // Whitecaps / Foam Strip along the active shoreline
+            foamMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.45, 0.08, BLOCK_D - 0.1),
+                new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.78 })
+            );
+            foamMesh.position.set(ORIG_EDGE_X + 0.22, currentSeaLevel + 0.08, 0);
+            scene.add(foamMesh);
+
+            // 8. Water Spray Particles Splashing Upward at Cliff Base (InstancedMesh)
+            const SPRAY_COUNT = 120;
+            const spGeo = new THREE.DodecahedronGeometry(0.075, 0);
+            const spMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.85 });
+            sprayMesh = new THREE.InstancedMesh(spGeo, spMat, SPRAY_COUNT);
+            for (let i = 0; i < SPRAY_COUNT; i++) {
+                sprayData.push({
+                    t: Math.random(),
+                    z: (Math.random() - 0.5) * (BLOCK_D - 0.4),
+                    vx: 0.4 + Math.random() * 1.2,
+                    vy: 2.2 + Math.random() * 2.4,
+                    speed: 0.8 + Math.random() * 0.7
+                });
+            }
+            scene.add(sprayMesh);
+
+            // 9. Toggleable 3D Directional Arrows (Wave Impact + Gravity Collapse)
+            waveArrowsGroup = new THREE.Group();
+            [-2.0, 0.0, 2.0].forEach(z => {
+                const a = make3DArrow(0x38bdf8, 1.15);
+                a.rotation.z = Math.PI / 2; // Point left (-X) into cliff base
+                a.userData.baseZ = z;
+                waveArrowsGroup.add(a);
+            });
+            scene.add(waveArrowsGroup);
+
+            collapseArrowsGroup = new THREE.Group();
+            [-1.6, 1.6].forEach(z => {
+                const a = make3DArrow(0xf59e0b, 1.05);
+                a.rotation.z = Math.PI; // Point downward (-Y)
+                a.userData.baseZ = z;
+                collapseArrowsGroup.add(a);
+            });
+            scene.add(collapseArrowsGroup);
+
+            // 10. 3D Floating HTML Labels
+            setupLabels();
+
+            // Initial build at t = 0
+            updateSimulation(0);
+        }
+
+        // =========================================================================
+        // 5. CONTINUOUS 4-STAGE CLIFF RETREAT UPDATE
+        // =========================================================================
+
+        function updateSimulation(t) {
+            // 1. Rebuild parametric cliff & grass geometry
+            const built = buildCliffGeometryForT(t);
+            cliffMesh.geometry.dispose();
+            cliffMesh.geometry = built.rockGeo;
+            grassMesh.geometry.dispose();
+            grassMesh.geometry = built.grassGeo;
+
+            const st = built.state;
+
+            // 2. Stress Cracks (visible during Stage 2 before first collapse)
+            crackLinesGroup.visible = t >= 0.26 && t < 0.52;
+
+            // 3. Falling Boulders Batch 1 (Stage 3 collapse: t = 0.52 .. 0.66, then erode in Stage 4)
+            const c1 = smoothstep(0.52, 0.66, t);
+            const erode1 = smoothstep(0.74, 1.0, t);
+            fallingBlocks1.forEach(b => {
+                if (t < 0.52) {
+                    b.mesh.visible = false;
+                } else {
+                    b.mesh.visible = true;
+                    const lc = smoothstep(b.delay, 0.75 + b.delay, c1);
+                    const drop = lc * lc;
+                    const x = THREE.MathUtils.lerp(b.startX, b.landX, lc);
+                    const y = THREE.MathUtils.lerp(b.startY, b.landY, drop);
+                    const sc = Math.max(0.32, 1.0 - erode1 * 0.55);
+                    b.mesh.position.set(x, y - erode1 * 0.05, b.z);
+                    b.mesh.rotation.set(b.rot[0] * lc, b.rot[1] * lc, b.rot[2] * lc);
+                    b.mesh.scale.setScalar(sc);
+                }
+            });
+
+            // 4. Falling Boulders Batch 2 (Stage 4 collapse: t = 0.78 .. 0.90)
+            const c2 = smoothstep(0.78, 0.90, t);
+            fallingBlocks2.forEach(b => {
+                if (t < 0.78) {
+                    b.mesh.visible = false;
+                } else {
+                    b.mesh.visible = true;
+                    const lc = smoothstep(b.delay, 0.75 + b.delay, c2);
+                    const drop = lc * lc;
+                    const x = THREE.MathUtils.lerp(b.startX, b.landX, lc);
+                    const y = THREE.MathUtils.lerp(b.startY, b.landY, drop);
+                    b.mesh.position.set(x, y, b.z);
+                    b.mesh.rotation.set(b.rot[0] * lc, b.rot[1] * lc, b.rot[2] * lc);
+                }
+            });
+
+            // 4b. Show shallow tide pools on the exposed abrasion platform
+            tidePoolsGroup.children.forEach(pool => {
+                pool.visible = t >= 0.54 && pool.userData.x > (st.cliffFaceX + 0.25) && pool.userData.x < (st.platformEnd - 0.15);
+            });
+
+            // 5. Hide trees whose supporting cliff ledge has collapsed
+            trees.forEach(tr => {
+                tr.mesh.visible = tr.x < (st.cliffFaceX - 0.35);
+            });
+
+            // 6. Reposition Ghost Reference
+            ghostMesh.visible = showGhost && t > 0.04;
+
+            // 7. Update Dynamic 3D Label Positions & Visibility
+            for (const lbl of labels) {
+                if (lbl.id === 'falez') {
+                    lbl.pos.set(st.cliffFaceX - 0.25, 4.45, 0.5);
+                } else if (lbl.id === 'notch') {
+                    lbl.pos.set(st.cliffFaceX - st.notchDepth * 0.5, 2.55, BLOCK_D / 2 + 0.15);
+                    lbl.hiddenBySim = st.notchDepth < 0.25;
+                } else if (lbl.id === 'platform') {
+                    lbl.pos.set((st.cliffFaceX + st.platformEnd) * 0.5, 2.25, 1.2);
+                    lbl.hiddenBySim = t < 0.54;
+                } else if (lbl.id === 'boulders') {
+                    lbl.pos.set(0.65, 2.35, -0.5);
+                    lbl.hiddenBySim = t < 0.56;
+                } else if (lbl.id === 'orig') {
+                    lbl.hiddenBySim = !showGhost || t < 0.15;
+                } else if (lbl.id === 'wave') {
+                    lbl.pos.set(st.platformEnd + 1.8, currentSeaLevel + 0.55, 0.0);
+                }
+            }
+
+            // 8. Update HUD Telemetry & Dynamic Stage Card
+            updateHUD(t, st);
+        }
+
+        // =========================================================================
+        // 6. 3D PROJECTED LABELS & HUD UPDATES
+        // =========================================================================
+
+        function addLabel(id, text, colorHex, worldPos) {
+            const el = document.createElement('div');
+            el.className = 'label-3d';
+            el.innerHTML = `<span class="label-dot" style="background:${colorHex}"></span><span>${text}</span>`;
+            el.style.display = showLabels ? 'flex' : 'none';
+            document.getElementById('labels-layer').appendChild(el);
+            labels.push({ id, element: el, pos: worldPos.clone(), hiddenBySim: false });
+        }
+
+        function setupLabels() {
+            addLabel('falez',    'Falez (Yalıyar)',                        '#fbbf24', new THREE.Vector3(0.6, 4.45, 0.5));
+            addLabel('notch',    'Dalga Aşındırma Oyuğu',                  '#f87171', new THREE.Vector3(0.4, 2.55, BLOCK_D / 2 + 0.15));
+            addLabel('platform', 'Abrazyon Platformu (Aşınım Düzlüğü)',    '#34d399', new THREE.Vector3(0.3, 2.25, 1.2));
+            addLabel('boulders', 'Çöken Kaya Blokları',                    '#fb923c', new THREE.Vector3(0.65, 2.35, -0.5));
+            addLabel('orig',     'İlk Kıyı Çizgisi',                       '#22d3ee', new THREE.Vector3(ORIG_EDGE_X, CLIFF_TOP + 0.45, -1.8));
+            addLabel('wave',     'Gelgit Seviyesi / Dalga',                '#38bdf8', new THREE.Vector3(3.2, 2.55, 0.0));
+        }
+
+        function updateLabelsProjection() {
+            if (!showLabels) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const v = new THREE.Vector3();
+
+            for (const lbl of labels) {
+                if (lbl.hiddenBySim) {
+                    lbl.element.style.opacity = '0';
+                    continue;
+                }
+                v.copy(lbl.pos).project(camera);
+                if (v.z > 1) {
+                    lbl.element.style.opacity = '0';
+                } else {
+                    lbl.element.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+                    lbl.element.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+                    lbl.element.style.opacity = '1';
+                }
+            }
+        }
+
+        function updateHUD(t, st) {
+            let sIdx = 0;
+            if (t >= 0.75) sIdx = 3;
+            else if (t >= 0.50) sIdx = 2;
+            else if (t >= 0.25) sIdx = 1;
+
+            const meta = STAGE_META[sIdx];
+            document.getElementById('summary-stage-title').textContent = meta.title;
+            document.getElementById('summary-stage-tag').textContent = meta.tag;
+            document.getElementById('summary-stage-desc').textContent = meta.desc;
+            document.getElementById('metric-process').textContent = meta.process;
+            document.getElementById('stage-pill').textContent = meta.pill;
+
+            // Telemetry Calculations
+            const retreatMeters = Math.round((ORIG_EDGE_X - st.cliffFaceX) * 12); // 0m .. ~35m
+            const notchMeters = (st.notchDepth * 4.2).toFixed(1);                  // 0.0m .. ~6.3m
+            const platformMeters = Math.max(0, Math.round((st.platformEnd - st.cliffFaceX) * 11));
+
+            document.getElementById('metric-retreat').textContent = `${retreatMeters} m`;
+            document.getElementById('metric-notch').textContent = `${notchMeters} m`;
+            document.getElementById('metric-platform').textContent = `${platformMeters} m`;
+
+            document.getElementById('slider-time').value = (t * 100).toFixed(1);
+            document.getElementById('val-time').textContent = `${Math.round(t * 100)}%`;
+
+            // Update Platform Tidal Status Badge
+            const statusBadge = document.getElementById('badge-platform-status');
+            if (currentSeaLevel < 1.92) {
+                statusBadge.textContent = 'Platform Açıkta';
+                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/25 text-emerald-300 border border-emerald-400/40';
+            } else if (currentSeaLevel < 2.12) {
+                statusBadge.textContent = 'Kısmen Islak';
+                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/25 text-amber-300 border border-amber-400/40';
+            } else {
+                statusBadge.textContent = 'Dalga Faleze Ulaşıyor';
+                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/25 text-sky-300 border border-sky-400/40';
+            }
+        }
+
+        // =========================================================================
+        // 7. ANIMATION LOOP (WAVES, SPRAY, ARROWS, PLAYBACK)
+        // =========================================================================
+
+        const dummy = new THREE.Object3D();
+
+        function animateEffects(dt, elapsed) {
+            if (isPlaying) {
+                simT += dt * 0.072 * simSpeed;
+                if (simT >= 1.0) {
+                    simT = 1.0;
+                    isPlaying = false;
+                    syncPlayUI();
+                }
+                updateSimulation(simT);
+            }
+
+            const st = getCliffState(simT);
+            const waveSpeed = 2.0 + waveIntensity * 1.4;
+            const waveAmp = 0.06 + waveIntensity * 0.075;
+
+            // Compute exact shoreline intersection X where sea level meets the sloping abrasion platform / cliff notch!
+            // Platform slopes from y = 2.10 at cliffFaceX down to y = 1.80 at platformEnd.
+            let impactX;
+            if (currentSeaLevel >= 2.10) {
+                // High tide: waves advance inland with the retreating cliff right into the wave-cut notch!
+                impactX = st.cliffFaceX - st.notchDepth * 0.35;
+            } else if (currentSeaLevel <= 1.80) {
+                // Low tide: sea retreats to the seaward edge of the abrasion platform
+                impactX = st.platformEnd;
+            } else {
+                // Mid tide: linear shoreline intersection along the sloping abrasion platform
+                const frac = (2.10 - currentSeaLevel) / (2.10 - 1.80);
+                impactX = st.cliffFaceX + frac * (st.platformEnd - st.cliffFaceX);
+            }
+
+            // Smoothly position ocean surface & front cutaway glass to match currentSeaLevel & active impactX
+            oceanMesh.position.y = currentSeaLevel;
+            const seaSpanW = Math.max(1.0, 6.5 - impactX);
+            const glassH = Math.max(0.2, currentSeaLevel - 0.35);
+            oceanFrontGlass.scale.set(seaSpanW / 10.0, glassH, 1);
+            oceanFrontGlass.position.set(impactX + seaSpanW / 2, 0.35 + glassH / 2, BLOCK_D / 2 + 0.01);
+
+            // 1. Animate 3D Ocean Wave Crests traveling from +X toward the retreating cliff (-X)
+            const oPos = oceanGeo.attributes.position;
+            for (let i = 0; i < oPos.count; i++) {
+                const lx = oPos.getX(i); // local X in [-5, +5] -> world X = lx + 1.5
+                const lz = oPos.getZ(i);
+                const wx = lx + 1.5;
+
+                // Keep waves active all the way up to impactX (follows the retreating cliff!)
+                const damp = smoothstep(impactX - 0.35, impactX + 0.45, wx);
+                const wy =
+                    Math.sin(wx * 1.55 + elapsed * waveSpeed) * waveAmp +
+                    Math.cos(lz * 1.15 + elapsed * (waveSpeed * 0.7)) * (waveAmp * 0.35);
+
+                oPos.setY(i, wy * damp);
+            }
+            oPos.needsUpdate = true;
+            oceanGeo.computeVertexNormals();
+
+            // Pulse foam strip along the active wave impact line (follows the retreating cliff!)
+            foamMesh.position.x = impactX + 0.20;
+            foamMesh.position.y = currentSeaLevel + 0.06 + Math.sin(impactX * 1.55 + elapsed * waveSpeed) * waveAmp;
+            foamMesh.scale.x = 0.8 + waveIntensity * 0.35;
+
+            // 2. Water Spray Particles Splashing Upward at Active Impact Line
+            const activeSpray = Math.floor(sprayData.length * (0.35 + (waveIntensity / 3) * 0.65));
+            for (let i = 0; i < sprayData.length; i++) {
+                if (i >= activeSpray) {
+                    dummy.scale.set(0, 0, 0);
+                    dummy.updateMatrix();
+                    sprayMesh.setMatrixAt(i, dummy.matrix);
+                    continue;
+                }
+                const p = sprayData[i];
+                p.t += p.speed * (0.6 + waveIntensity * 0.3) * dt * simSpeed;
+                if (p.t > 1.0) p.t -= 1.0;
+
+                const sx = impactX + 0.15 + p.vx * p.t * 0.65;
+                const sy = currentSeaLevel + p.vy * (0.50 + waveIntensity * 0.22) * p.t - 4.2 * p.t * p.t;
+                const sc = Math.sin(p.t * Math.PI) * (0.65 + waveIntensity * 0.25);
+
+                dummy.position.set(sx, Math.max(currentSeaLevel, sy), p.z);
+                dummy.scale.setScalar(Math.max(0.01, sc));
+                dummy.updateMatrix();
+                sprayMesh.setMatrixAt(i, dummy.matrix);
+            }
+            sprayMesh.instanceMatrix.needsUpdate = true;
+
+            // 3. Toggleable 3D Erosion Arrows (follow retreating cliff face!)
+            waveArrowsGroup.visible = showArrows;
+            collapseArrowsGroup.visible = showArrows && (simT >= 0.26 && simT < 0.78);
+
+            if (showArrows) {
+                const pulse = Math.sin(elapsed * 4.5) * 0.22;
+                waveArrowsGroup.children.forEach(a => {
+                    a.position.set(impactX + 1.95 - pulse, currentSeaLevel + 0.35, a.userData.baseZ);
+                });
+                collapseArrowsGroup.children.forEach(a => {
+                    a.position.set(st.cliffFaceX - 0.55, CLIFF_TOP + 1.45 - pulse, a.userData.baseZ);
+                });
+            }
+        }
+
+        // =========================================================================
+        // 8. UI CONTROLS & INITIALIZATION
+        // =========================================================================
+
+        function syncPlayUI() {
+            document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
+            document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
+            document.getElementById('text-play').textContent = isPlaying ? 'Duraklat' : 'Oynat';
+        }
+
+        function setToggleStyle(btn, active, activeClasses, pillActiveClasses) {
+            const pill = btn.querySelector('.status-pill');
+            if (active) {
+                btn.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition text-left ${activeClasses}`;
+                pill.textContent = 'Açık';
+                pill.className = `status-pill text-[10px] px-1.5 py-0.5 rounded ml-1 ${pillActiveClasses}`;
+            } else {
+                btn.className = 'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700/80 transition text-left';
+                pill.textContent = 'Kapalı';
+                pill.className = 'status-pill text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 ml-1';
+            }
+        }
+
+        function setupUI() {
+            // Tide / Sea Level Helper
+            function setTideNorm(val) {
+                tideNorm = Math.max(0, Math.min(1, val));
+                currentSeaLevel = THREE.MathUtils.lerp(LOW_TIDE_Y, HIGH_TIDE_Y, tideNorm);
+                document.getElementById('slider-tide').value = Math.round(tideNorm * 100);
+                updateSimulation(simT);
+            }
+
+            // Play / Pause (automatically raises sea level to High Tide if currently at Low Tide so waves visibly erode the cliff!)
+            document.getElementById('btn-play').addEventListener('click', () => {
+                if (!isPlaying && simT >= 0.99) simT = 0;
+                isPlaying = !isPlaying;
+                if (isPlaying && tideNorm < 0.72) {
+                    setTideNorm(0.88);
+                }
+                syncPlayUI();
+            });
+
+            // Reset
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                isPlaying = false;
+                simT = 0;
+                syncPlayUI();
+                updateSimulation(0);
+            });
+
+            // Speed buttons
+            const speedBtns = document.querySelectorAll('.speed-btn');
+            speedBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    simSpeed = parseFloat(btn.dataset.speed);
+                    speedBtns.forEach(b => {
+                        b.className = 'speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+                    });
+                    btn.className = 'speed-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition';
+                });
+            });
+
+            // Timeline Slider
+            document.getElementById('slider-time').addEventListener('input', (e) => {
+                isPlaying = false;
+                syncPlayUI();
+                simT = parseFloat(e.target.value) / 100;
+                updateSimulation(simT);
+            });
+
+            // 4 Quick-Jump Stage Buttons
+            document.querySelectorAll('.stage-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    isPlaying = false;
+                    syncPlayUI();
+                    simT = parseFloat(btn.dataset.jump) / 100;
+                    updateSimulation(simT);
+                });
+            });
+
+            // Wave Intensity Slider
+            document.getElementById('slider-wave').addEventListener('input', (e) => {
+                waveIntensity = parseFloat(e.target.value);
+                const lbl = document.getElementById('val-wave');
+                lbl.textContent = waveIntensity < 1.6 ? 'Sakin' : waveIntensity < 2.4 ? 'Orta' : 'Fırtınalı';
+            });
+
+            // Tide / Sea Level Slider & Quick Buttons
+            document.getElementById('slider-tide').addEventListener('input', (e) => {
+                setTideNorm(parseFloat(e.target.value) / 100);
+            });
+            document.getElementById('btn-low-tide').addEventListener('click', () => setTideNorm(0.0));
+            document.getElementById('btn-high-tide').addEventListener('click', () => setTideNorm(1.0));
+
+            // Camera Presets
+            const camBtns = document.querySelectorAll('.cam-btn');
+            camBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const preset = CAM_PRESETS[btn.dataset.cam];
+                    if (!preset) return;
+                    targetCamPos.set(...preset.pos);
+                    targetLookAt.set(...preset.target);
+                    camLerp = true;
+
+                    // If user clicks "Oyuk Yakın Çekim" at 0%, advance to Stage 2 so notch is visible
+                    if (btn.dataset.cam === 'notch' && simT < 0.30) {
+                        isPlaying = false;
+                        syncPlayUI();
+                        simT = 0.45;
+                        updateSimulation(simT);
+                    }
+
+                    camBtns.forEach(b => {
+                        b.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap';
+                    });
+                    btn.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 shadow-sm transition whitespace-nowrap';
+                });
+            });
+
+            // Left Panel Layer Toggles
+            const btnGhost = document.getElementById('toggle-ghost');
+            btnGhost.addEventListener('click', () => {
+                showGhost = !showGhost;
+                updateSimulation(simT);
+                setToggleStyle(btnGhost, showGhost, 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 hover:bg-cyan-500/30', 'bg-cyan-400 text-slate-950');
+            });
+
+            const btnUW = document.getElementById('toggle-underwater');
+            btnUW.addEventListener('click', () => {
+                isUnderwaterView = !isUnderwaterView;
+                oceanMat.opacity = isUnderwaterView ? 0.54 : 0.90;
+                oceanFrontGlass.material.opacity = isUnderwaterView ? 0.30 : 0.72;
+                setToggleStyle(btnUW, isUnderwaterView, 'bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30', 'bg-sky-400 text-slate-950');
+            });
+
+            const btnArrows = document.getElementById('toggle-arrows');
+            btnArrows.addEventListener('click', () => {
+                showArrows = !showArrows;
+                setToggleStyle(btnArrows, showArrows, 'bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30', 'bg-amber-400 text-slate-950');
+            });
+
+            const btnLabels = document.getElementById('toggle-labels');
+            btnLabels.addEventListener('click', () => {
+                showLabels = !showLabels;
+                labels.forEach(l => l.element.style.display = showLabels ? 'flex' : 'none');
+                setToggleStyle(btnLabels, showLabels, 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/50 hover:bg-indigo-500/30', 'bg-indigo-400 text-slate-950');
+            });
+
+            // Right Panel Tabs
+            const tabBtnSum = document.getElementById('tab-btn-summary');
+            const tabBtnTr  = document.getElementById('tab-btn-turkey');
+            const tabSum    = document.getElementById('tab-content-summary');
+            const tabTr     = document.getElementById('tab-content-turkey');
+
+            tabBtnSum.addEventListener('click', () => {
+                tabSum.classList.remove('hidden');
+                tabTr.classList.add('hidden');
+                tabBtnSum.className = 'py-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 shadow-sm transition';
+                tabBtnTr.className = 'py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition';
+            });
+
+            tabBtnTr.addEventListener('click', () => {
+                tabTr.classList.remove('hidden');
+                tabSum.classList.add('hidden');
+                tabBtnTr.className = 'py-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-slate-950 shadow-sm transition';
+                tabBtnSum.className = 'py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition';
+            });
+
+            // Collapsible Left & Right Panels
+            const leftPanel = document.getElementById('left-panel');
+            const leftBody  = document.getElementById('left-body');
+            const leftChev  = document.getElementById('left-chevron');
+            let leftCollapsed = false;
+
+            document.getElementById('left-header').addEventListener('click', () => {
+                if (window.innerWidth < 768) leftPanel.classList.add('hidden');
+                else {
+                    leftCollapsed = !leftCollapsed;
+                    leftBody.classList.toggle('hidden', leftCollapsed);
+                    leftChev.style.transform = leftCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+            document.getElementById('btn-left-mobile').addEventListener('click', () => {
+                leftPanel.classList.toggle('hidden');
+                leftBody.classList.remove('hidden');
+            });
+
+            const infoPanel = document.getElementById('info-panel');
+            const infoBody  = document.getElementById('info-body');
+            const infoChev  = document.getElementById('info-chevron');
+            let infoCollapsed = false;
+
+            document.getElementById('info-header').addEventListener('click', () => {
+                if (window.innerWidth < 1024) infoPanel.classList.add('hidden');
+                else {
+                    infoCollapsed = !infoCollapsed;
+                    infoBody.classList.toggle('hidden', infoCollapsed);
+                    infoChev.style.transform = infoCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+            document.getElementById('btn-info-mobile').addEventListener('click', () => {
+                infoPanel.classList.toggle('hidden');
+                infoBody.classList.remove('hidden');
+            });
+        }
+
+        function init() {
+            try {
+                const container = document.getElementById('canvas-container');
+
+                scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x0f172a, 0.011);
+
+                camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 140);
+                camera.position.set(...CAM_PRESETS.general.pos);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.14;
+                container.appendChild(renderer.domElement);
+
+                controls = new OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.06;
+                controls.maxPolarAngle = Math.PI / 2 - 0.03;
+                controls.minDistance = 4.5;
+                controls.maxDistance = 28;
+                controls.target.set(...CAM_PRESETS.general.target);
+                controls.addEventListener('start', () => { camLerp = false; });
+
+                // Crisp Coastal Sunlight + Hemisphere Fill
+                const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.96);
+                hemi.position.set(0, 22, 0);
+                scene.add(hemi);
+
+                const sun = new THREE.DirectionalLight(0xfffbeb, 1.55);
+                sun.position.set(11, 18, 12);
+                sun.castShadow = true;
+                sun.shadow.mapSize.width = 2048;
+                sun.shadow.mapSize.height = 2048;
+                sun.shadow.camera.left = -10;
+                sun.shadow.camera.right = 10;
+                sun.shadow.camera.top = 10;
+                sun.shadow.camera.bottom = -10;
+                sun.shadow.bias = -0.0005;
+                scene.add(sun);
+
+                const rim = new THREE.DirectionalLight(0x38bdf8, 0.50);
+                rim.position.set(-10, 8, -10);
+                scene.add(rim);
+
+                // Ground Shadow Plane
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(70, 70),
+                    new THREE.ShadowMaterial({ opacity: 0.25 })
+                );
+                floor.rotation.x = -Math.PI / 2;
+                floor.position.y = -0.39;
+                floor.receiveShadow = true;
+                scene.add(floor);
+
+                buildDiorama();
+                setupUI();
+
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                let lastTime = performance.now();
+                let elapsed = 0;
+
+                function animate(now) {
+                    requestAnimationFrame(animate);
+                    const dt = Math.min(0.05, (now - lastTime) / 1000);
+                    lastTime = now;
+                    elapsed += dt;
+
+                    if (camLerp) {
+                        camera.position.lerp(targetCamPos, 0.08);
+                        controls.target.lerp(targetLookAt, 0.08);
+                        if (camera.position.distanceTo(targetCamPos) < 0.05) camLerp = false;
+                    }
+
+                    controls.update();
+                    animateEffects(dt, elapsed);
+                    renderer.render(scene, camera);
+                    updateLabelsProjection();
+                }
+
+                requestAnimationFrame(animate);
+            } catch (err) {
+                console.error('3B Sahne Hatası:', err);
+                const box = document.getElementById('error-box');
+                box.textContent = '3B sahne başlatılırken bir hata oluştu. Lütfen WebGL desteğini kontrol edin.';
+                box.classList.remove('hidden');
+            }
+        }
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

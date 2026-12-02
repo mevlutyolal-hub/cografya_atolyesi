@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Peribacalarının Oluşum Süreci - 3B İnteraktif Model</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Three.js CDN Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at 50% 22%, #1e293b 0%, #0f172a 58%, #020617 100%);
+            color: #f8fafc;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            outline: none;
+        }
+        /* Glassmorphism HUD Panels */
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+        }
+        /* 3D Projected HTML Floating Labels */
+        #labels-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+        .label-3d {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #f8fafc;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            transition: opacity 0.16s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .label-3d::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -5px;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid rgba(15, 23, 42, 0.92);
+        }
+        .label-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 7px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #38bdf8 0%, #f59e0b 52%, #ef4444 100%);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #d97706;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.75);
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.14);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #d97706;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.75);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D Projected HTML Labels Layer -->
+    <div id="labels-layer"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <!-- Title -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/25 flex-shrink-0">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-2.5 0-4.5 1.5-4.5 3.2 0 1.1 1 2 2.2 2.3L8 21h8l-1.7-12.5c1.2-.3 2.2-1.2 2.2-2.3C16.5 4.5 14.5 3 12 3z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight">Peribacalarının Oluşum Süreci</h1>
+                        <p class="text-[11px] sm:text-xs font-medium text-slate-400">10. Sınıf Coğrafya • 3B İnteraktif Model (Kapadokya Tipi)</p>
+                    </div>
+                </div>
+
+                <!-- Camera Presets & Mobile Drawer Toggles -->
+                <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+                    <div class="flex items-center bg-slate-800/90 rounded-xl p-1 border border-slate-700/80">
+                        <button data-cam="general" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow-sm transition">3B Genel</button>
+                        <button data-cam="front" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Ön Kesit</button>
+                        <button data-cam="closeup" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Yakın Plan</button>
+                        <button data-cam="top" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Üstten</button>
+                    </div>
+
+                    <button id="btn-left-mobile" class="md:hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold text-xs border border-slate-600/70 transition">
+                        Etkenler
+                    </button>
+                    <button id="btn-info-mobile" class="lg:hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-xs border border-slate-600/70 transition">
+                        Özet / Sorular
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Left Collapsible Control Panel: Toggles + Live Geological Metrics -->
+    <aside id="left-panel" class="fixed left-3 top-24 sm:top-20 z-20 w-64 sm:w-72 hud-panel rounded-2xl overflow-hidden hidden md:block">
+        <div id="left-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Etkenler ve Ölçümler</span>
+            </div>
+            <svg id="left-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="left-body" class="p-3.5 space-y-3 max-h-[58vh] overflow-y-auto">
+            <!-- Visual Toggles -->
+            <div class="space-y-1.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Doğal Etkenler ve Katmanlar</p>
+
+                <button id="toggle-rain" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30 transition text-left">
+                    <span>🌧️ Yağmur ve Sel Suları</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-sky-500 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-wind" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-teal-500/20 text-teal-300 border border-teal-400/50 hover:bg-teal-500/30 transition text-left">
+                    <span>💨 Rüzgâr Etkisi (İkincil)</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-teal-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-ghost" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 hover:bg-cyan-500/30 transition text-left">
+                    <span>📐 İlk Arazi Seviyesi</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-labels" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30 transition text-left">
+                    <span>🏷️ 3B Etiketler</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 ml-1">Açık</span>
+                </button>
+            </div>
+
+            <!-- Live Metrics Readout -->
+            <div class="pt-3 border-t border-slate-700/80 space-y-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Canlı Gözlem Verileri</p>
+
+                <div class="flex items-center justify-between text-[11px] bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-slate-700/70">
+                    <span class="text-slate-400 font-semibold">Aktif Aşama:</span>
+                    <span id="metric-stage" class="text-amber-300 font-extrabold">1. Başlangıç</span>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] font-semibold mb-1">
+                        <span class="text-slate-300">Tüf Aşınma Oranı</span>
+                        <span id="metric-erosion" class="text-orange-400 font-extrabold">%0</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="bar-erosion" class="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-rose-500 transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between text-[11px] bg-slate-800/80 px-2.5 py-1.5 rounded-xl border border-slate-700/70">
+                    <span class="text-slate-400 font-semibold">Ayakta Kalan Şapka:</span>
+                    <span id="metric-caps" class="text-emerald-300 font-extrabold">10 / 10</span>
+                </div>
+
+                <div class="p-2 rounded-xl bg-slate-800/80 border border-slate-700/70">
+                    <p class="text-[10px] font-semibold text-slate-400 uppercase">Baskın Etken</p>
+                    <p id="metric-agent" class="text-[11.5px] font-bold text-sky-300 mt-0.5">Çatlaklara Sızan Yağmur ve Sel Suları</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Collapsible Educational Panel (2 Tabs: Konu Özeti & Uygulama Soruları) -->
+    <aside id="info-panel" class="fixed right-3 top-24 sm:top-20 z-20 w-[calc(100%-24px)] max-w-xs sm:max-w-sm hud-panel rounded-2xl overflow-hidden hidden lg:block">
+        <!-- Header with Collapse Button -->
+        <div id="info-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Ders İçeriği ve Uygulama</span>
+            </div>
+            <svg id="info-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="info-body">
+            <!-- Two Compact Tabs -->
+            <div class="grid grid-cols-2 p-1.5 bg-slate-900/70 border-b border-slate-700/70 gap-1">
+                <button id="tab-btn-summary" class="py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 shadow-sm transition">
+                    Konu Özeti
+                </button>
+                <button id="tab-btn-questions" class="py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition">
+                    Uygulama Soruları (3)
+                </button>
+            </div>
+
+            <!-- Tab 1: Konu Özeti -->
+            <div id="tab-content-summary" class="p-3.5 text-xs leading-relaxed text-slate-300 space-y-2.5 max-h-[52vh] overflow-y-auto">
+                <!-- Dynamic Active Stage Explanation -->
+                <div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/35">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span id="summary-stage-title" class="font-extrabold text-amber-300 text-xs">1. Başlangıç</span>
+                        <span id="summary-stage-tag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/30 text-amber-200">Volkanik Plato</span>
+                    </div>
+                    <p id="summary-stage-desc" class="text-slate-200 text-[11.5px]"></p>
+                </div>
+
+                <!-- Key Concepts -->
+                <div class="p-2.5 rounded-xl bg-slate-800/75 border border-slate-700/70 space-y-1.5">
+                    <p class="font-bold text-sky-300 text-[11px] uppercase tracking-wide">Temel Coğrafi Kavramlar</p>
+                    <p class="text-[11.5px]"><strong class="text-white">• Farklı Dirençli Kayaçlar:</strong> Altta kolay aşınan yumuşak <strong class="text-amber-200">volkanik tüf</strong>, üstte ise sert ve aşınmaya dirençli <strong class="text-slate-200">bazalt / andezit</strong> tabakası bulunur.</p>
+                    <p class="text-[11.5px]"><strong class="text-white">• Birincil Etken (Sel Suları):</strong> Bitki örtüsünün zayıf olduğu yamaçlarda yağmur ve <strong class="text-sky-300">sel suları</strong> tüfleri aşındırarak <strong class="text-amber-300">kırgıbayır</strong> ve peribacalarını oluşturur.</p>
+                    <p class="text-[11.5px]"><strong class="text-white">• İkincil Etken (Rüzgâr):</strong> Rüzgârlar doğrudan değil, peribacalarının boyun kısımlarını törpüleyip şekillendirerek ikincil rol oynar.</p>
+                </div>
+            </div>
+
+            <!-- Tab 2: Uygulama Soruları (Exact 3 Textbook Questions with Accordions) -->
+            <div id="tab-content-questions" class="hidden p-3.5 text-xs leading-relaxed text-slate-300 space-y-2.5 max-h-[52vh] overflow-y-auto">
+                <p class="text-[11px] text-slate-400">Ders kitabındaki uygulama sorularını sınıfta tartışıp cevapları aşağıdan kontrol edebilirsiniz:</p>
+
+                <!-- Question 1 -->
+                <div class="rounded-xl bg-slate-800/80 border border-slate-700/80 overflow-hidden">
+                    <div class="p-2.5">
+                        <p class="font-bold text-white text-[11.5px] mb-2">1. Peribacası oluşumunda kayaç türleri belirleyici bir faktör müdür? Açıklayınız.</p>
+                        <button class="q-toggle-btn text-[11px] font-bold text-amber-300 hover:text-amber-200 flex items-center gap-1 transition" data-target="ans-1">
+                            <span>Cevabı Göster</span>
+                            <svg class="w-3.5 h-3.5 transition-transform" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                    <div id="ans-1" class="hidden px-2.5 pb-2.5 pt-1.5 border-t border-slate-700/70 bg-slate-900/50 text-[11.5px] text-emerald-200">
+                        <strong>Evet, kesinlikle belirleyicidir.</strong> Peribacaları yalnızca aşınmaya karşı farklı direnç gösteren volkanik kayaçların üst üste bulunduğu yerlerde oluşur. Alttaki yumuşak <em>tüf</em> tabakası sel sularıyla kolayca aşınırken, üstteki sert <em>bazalt veya andezit</em> bloğu şapka görevi görerek altındaki tüfü korur.
+                    </div>
+                </div>
+
+                <!-- Question 2 -->
+                <div class="rounded-xl bg-slate-800/80 border border-slate-700/80 overflow-hidden">
+                    <div class="p-2.5">
+                        <p class="font-bold text-white text-[11.5px] mb-2">2. Peribacası oluşumunda yaşanan aşınım süreçlerinde hangi doğal faktörler etkili olmuştur?</p>
+                        <button class="q-toggle-btn text-[11px] font-bold text-amber-300 hover:text-amber-200 flex items-center gap-1 transition" data-target="ans-2">
+                            <span>Cevabı Göster</span>
+                            <svg class="w-3.5 h-3.5 transition-transform" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                    <div id="ans-2" class="hidden px-2.5 pb-2.5 pt-1.5 border-t border-slate-700/70 bg-slate-900/50 text-[11.5px] text-emerald-200">
+                        Başlıca <strong>birincil etken yağmur ve sel suları (seyelan)</strong> ile yüzey akışına geçen akarsulardır. <strong>İkincil etken ise rüzgâr</strong> aşındırmasıdır. Ayrıca bölgede <em>bitki örtüsünün zayıf olması</em>, <em>yamaç eğimi</em> ve <em>sıcaklık farklarına bağlı fiziksel parçalanma</em> süreci hızlandırır.
+                    </div>
+                </div>
+
+                <!-- Question 3 -->
+                <div class="rounded-xl bg-slate-800/80 border border-slate-700/80 overflow-hidden">
+                    <div class="p-2.5">
+                        <p class="font-bold text-white text-[11.5px] mb-2">3. Peribacasının oluşum sürecinde arazide nasıl bir değişim yaşanmıştır?</p>
+                        <button class="q-toggle-btn text-[11px] font-bold text-amber-300 hover:text-amber-200 flex items-center gap-1 transition" data-target="ans-3">
+                            <span>Cevabı Göster</span>
+                            <svg class="w-3.5 h-3.5 transition-transform" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                    <div id="ans-3" class="hidden px-2.5 pb-2.5 pt-1.5 border-t border-slate-700/70 bg-slate-900/50 text-[11.5px] text-emerald-200">
+                        Başlangıçta düz ve bütün hâldeki volkanik plato, çatlaklardan sızan sel sularıyla yarılarak derin yarıntılara (kırgıbayır) dönüşmüştür. Zamanla sert blokların altındaki tüfler korunup <strong>konik peribacaları</strong> ortaya çıkmıştır. İleri aşamada incelen boyunlar kırılıp şapkalar düşmüş, korumasız kalan gövdeler hızla aşınarak arazi alçalmıştır.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom Timeline & 4-Stage Playback Bar -->
+    <footer class="fixed bottom-3 left-0 right-0 z-20 px-2 sm:px-4 pointer-events-none">
+        <div class="max-w-4xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl p-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
+                <!-- Progress Slider Row -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <div class="flex items-center justify-between sm:justify-start gap-2 min-w-[185px]">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Oluşum Süreci:</span>
+                        <span id="stage-pill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-500/25 text-sky-300 border border-sky-400/40">1. Başlangıç</span>
+                    </div>
+                    <div class="flex-1 flex items-center gap-3">
+                        <input id="slider-time" type="range" min="0" max="100" step="0.2" value="0" class="w-full">
+                        <span id="val-time" class="text-xs font-extrabold text-amber-300 w-10 text-right">0%</span>
+                    </div>
+                </div>
+
+                <!-- Controls & 4 Stage Jump Buttons -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/70">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <button id="btn-play" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/25 transition">
+                            <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                            <span id="text-play">Oynat</span>
+                        </button>
+
+                        <button id="btn-reset" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition" title="Başa Al">
+                            Sıfırla
+                        </button>
+
+                        <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700">
+                            <button data-speed="0.5" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">0.5x</button>
+                            <button data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 transition">1x</button>
+                            <button data-speed="2" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">2x</button>
+                        </div>
+                    </div>
+
+                    <!-- 4 Quick-Jump Stage Buttons -->
+                    <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                        <button data-jump="0" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/60 transition">1. Başlangıç</button>
+                        <button data-jump="40" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-slate-300 hover:text-white border border-slate-700 transition">2. Oluşum Hâlinde</button>
+                        <button data-jump="68" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-slate-300 hover:text-white border border-slate-700 transition">3. Tamamlanmış</button>
+                        <button data-jump="96" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-rose-300 hover:text-rose-200 border border-rose-500/40 transition">4. Bozulmuş</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Error Fallback Toast (No alert()) -->
+    <div id="error-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden bg-rose-600 text-white px-5 py-3 rounded-xl shadow-xl text-sm font-semibold"></div>
+
+    <!-- Main 3D Three.js Application -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // =========================================================================
+        // 1. CONSTANTS, STAGE METADATA & FAIRY CHIMNEY DEFINITIONS
+        // =========================================================================
+        const BLOCK_W = 12.0;    // X: -6 .. +6
+        const BLOCK_D = 8.0;     // Z: -4 .. +4
+        const X_MIN = -BLOCK_W / 2;
+        const X_MAX = BLOCK_W / 2;
+        const Z_MIN = -BLOCK_D / 2;
+        const Z_MAX = BLOCK_D / 2;
+
+        const PLATEAU_TUFF_Y = 4.15;   // Top of volcanic tuff layer at Stage 1
+        const PLATEAU_CAP_Y  = 4.62;   // Top of dark basalt cap layer at Stage 1
+        const BASE_ROCK_Y    = 0.85;   // Top of dark brown-gray bedrock base
+
+        const SEG_X = 74;
+        const SEG_Z = 50;
+        const WALL_SEGS_V = 14;
+
+        const STAGE_META = [
+            {
+                name: '1. Başlangıç',
+                tag: 'Volkanik Plato',
+                agent: 'Çatlaklara Sızan Yağmur ve Sel Suları',
+                desc: 'Volkanik faaliyetler sonucu altta kalın ve yumuşak tüf tabakası, üstte ise sert bazalt/andezit lav örtüsü birikmiştir. Yüzeydeki tektonik çatlaklardan yağmur ve sel suları sızmaya başlar.'
+            },
+            {
+                name: '2. Oluşum Hâlinde',
+                tag: 'Kırgıbayır ve Yarılma',
+                agent: 'Sel Suları (Hızlı Tüf Aşındırması)',
+                desc: 'Bitki örtüsünün zayıf olduğu yamaçlarda sel suları çatlakları genişleterek yumuşak tüfleri derin kanallarla (kırgıbayır) yarar. Sert bazalt bloklarının altındaki tüf sütunları belirmeye başlar.'
+            },
+            {
+                name: '3. Oluşumunu Tamamlamış',
+                tag: 'Klasik Peribacaları',
+                agent: 'Sel Suları + Rüzgâr Şekillendirmesi',
+                desc: 'Aşınmaya dirençli bazalt/andezit blokları altlarındaki tüf konilerini şapka gibi korur. Çevredeki korumasız tüfler tamamen taşındığı için karakteristik konik gövdeli ve şapkalı peribacaları ortaya çıkar.'
+            },
+            {
+                name: '4. Olgunlaşıp Bozulmuş',
+                tag: 'Şapka Düşmesi ve Yok Olma',
+                agent: 'Boyun İncelmesi, Yer Çekimi ve Rüzgâr',
+                desc: 'Sürekli aşınma peribacalarının boyun kısımlarını iyice inceltir. Dengesini kaybeden sert şapkalar eğilip yere düşer; korumasız kalan tüf gövdeler hızla aşınıp yuvarlaklaşarak küçülür.'
+            }
+        ];
+
+        // 10 Varied Fairy Chimneys positioned organically across the volcanic plateau
+        // Some lose their caps during Stage 4 (fallStartT between 0.79 and 0.91)
+        const CHIMNEY_SPECS = [
+            { x: -3.8, z: -1.6, baseR: 0.92, capR: 0.68, capH: 0.44, topY: 4.12, fallStart: 0.80, fallDir: [ 0.8,  0.6], seed: 1.1 },
+            { x: -1.6, z: -2.0, baseR: 1.05, capR: 0.78, capH: 0.48, topY: 4.24, fallStart: null, fallDir: [ 0.0,  0.0], seed: 2.3 },
+            { x:  1.1, z: -1.9, baseR: 0.95, capR: 0.70, capH: 0.45, topY: 4.18, fallStart: 0.85, fallDir: [-0.7,  0.7], seed: 3.7 },
+            { x:  3.6, z: -1.4, baseR: 0.90, capR: 0.66, capH: 0.42, topY: 4.05, fallStart: 0.89, fallDir: [ 0.6,  0.8], seed: 4.5 },
+            { x: -4.2, z:  1.0, baseR: 0.88, capR: 0.65, capH: 0.40, topY: 3.98, fallStart: 0.83, fallDir: [ 0.9, -0.4], seed: 5.2 },
+            { x: -1.8, z:  0.6, baseR: 1.12, capR: 0.84, capH: 0.50, topY: 4.30, fallStart: null, fallDir: [ 0.0,  0.0], seed: 6.1 }, // Hero front-left chimney
+            { x:  0.6, z:  0.9, baseR: 1.02, capR: 0.76, capH: 0.46, topY: 4.16, fallStart: 0.79, fallDir: [ 0.7,  0.7], seed: 7.4 }, // Hero falling chimney for Stage 4!
+            { x:  3.1, z:  0.8, baseR: 1.04, capR: 0.78, capH: 0.48, topY: 4.20, fallStart: null, fallDir: [ 0.0,  0.0], seed: 8.8 },
+            { x: -0.4, z:  2.4, baseR: 0.86, capR: 0.64, capH: 0.40, topY: 3.92, fallStart: 0.87, fallDir: [-0.8,  0.5], seed: 9.3 },
+            { x:  2.2, z:  2.4, baseR: 0.88, capR: 0.66, capH: 0.42, topY: 3.96, fallStart: null, fallDir: [ 0.0,  0.0], seed: 10.6 }
+        ];
+
+        // Global Application State
+        let simT = 0.0;            // 0.0 (Stage 1) -> 1.0 (Stage 4)
+        let isPlaying = false;
+        let simSpeed = 1.0;
+
+        let showRain = true;
+        let showWind = true;
+        let showGhost = true;
+        let showLabels = true;
+
+        // Three.js Scene Objects
+        let scene, camera, renderer, controls;
+        let terrainGeo, terrainMesh;
+        let frontWallGeo, backWallGeo, leftWallGeo, rightWallGeo;
+        let ghostGroup;
+        let chimneys = [];         // { spec, bodyGeo, bodyMesh, capMesh, baseOrigPos }
+        let crustSlabs = [];       // Interstitial dark basalt plateau slabs that break & erode away in Stage 1->2
+        let steppeProps = [];      // Sparse steppe bushes & pebbles on valley floor
+        let rainMesh, rainData = [];
+        let runoffMesh, runoffData = [];
+        let windGroup, windParticles = [], windMesh;
+        let labels = [];
+        let fallLabelItem = null;
+
+        // Camera Presets
+        const CAM_PRESETS = {
+            general: { pos: [8.8, 7.6, 11.4], target: [0.0, 2.2, 0.0] },
+            front:   { pos: [0.0, 3.0, 14.2], target: [0.0, 2.3, 0.0] },
+            closeup: { pos: [2.8, 4.4, 5.4],  target: [-0.4, 2.9, 0.7] },
+            top:     { pos: [0.0, 15.8, 2.2], target: [0.0, 1.5, 0.0] }
+        };
+        let camLerp = false;
+        const targetCamPos = new THREE.Vector3(...CAM_PRESETS.general.pos);
+        const targetLookAt = new THREE.Vector3(...CAM_PRESETS.general.target);
+
+        // =========================================================================
+        // 2. MATHEMATICAL TERRAIN & EROSION FUNCTIONS
+        // =========================================================================
+
+        function smoothstep(e0, e1, x) {
+            const v = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+            return v * v * (3 - 2 * v);
+        }
+
+        /**
+         * Returns the sculpted tuff terrain height H(x, z, t) at any point on the block.
+         * At t=0: Nearly flat high volcanic tuff plateau with subtle tectonic fissures.
+         * At t=0.25..0.55: Deep runoff gullies & badlands (kırgıbayır) carve between chimneys.
+         * At t=0.55..1.0: Deeply eroded valley floor surrounding the conical tuff chimney pedestals.
+         */
+        function getTerrainY(x, z, t) {
+            // Slight natural slope toward front-right so runoff water drains realistically
+            const slopeTilt = -0.025 * x - 0.045 * z;
+            const plateauH = PLATEAU_TUFF_Y + slopeTilt;
+
+            // Find influence of nearest chimney sites (mound pedestals under chimneys)
+            let chimneyInfluence = 0;
+            for (let i = 0; i < CHIMNEY_SPECS.length; i++) {
+                const c = CHIMNEY_SPECS[i];
+                const d = Math.hypot(x - c.x, z - c.z);
+                const r = c.baseR * 1.45;
+                if (d < r) {
+                    const inf = Math.pow(1 - d / r, 1.8);
+                    if (inf > chimneyInfluence) chimneyInfluence = inf;
+                }
+            }
+
+            // Badlands (Kırgıbayır) fluted ridges & runoff gully noise
+            const gullyPattern =
+                0.32 * Math.sin(x * 1.45 + Math.sin(z * 1.1) * 0.8) +
+                0.22 * Math.cos(z * 1.65 - x * 0.7) +
+                0.14 * Math.sin(x * 3.1 + z * 2.7);
+
+            // Stage 1 subtle cracks between chimney zones
+            const crackDepth = (1 - chimneyInfluence) * 0.14 * smoothstep(0.0, 0.2, t);
+
+            // Main gully carving progression (strongest between t=0.12 and t=0.68)
+            const carveProgress = smoothstep(0.10, 0.72, t);
+            const lateLowering = smoothstep(0.70, 1.0, t) * 0.28;
+
+            // Target eroded valley floor height (above bedrock BASE_ROCK_Y)
+            const floorBase = 1.18 + slopeTilt * 0.6 + gullyPattern * 0.38 - lateLowering;
+            // Pedestal rise under each chimney base
+            const pedestalRise = chimneyInfluence * (1.25 - lateLowering * 0.8);
+
+            const erodedY = Math.max(BASE_ROCK_Y + 0.12, floorBase + pedestalRise);
+
+            // Blend smoothly from intact plateau -> deeply carved valley floor
+            // Gullies carve faster where chimneyInfluence is low!
+            const localCarve = Math.min(1, carveProgress * (1.18 - chimneyInfluence * 0.35));
+            let y = THREE.MathUtils.lerp(plateauH - crackDepth, erodedY, localCarve);
+
+            return Math.max(BASE_ROCK_Y + 0.1, y);
+        }
+
+        // =========================================================================
+        // 3. BUILD 3D DIORAMA (TERRAIN, CUTAWAY WALLS, CHIMNEYS, CAPS, EFFECTS)
+        // =========================================================================
+
+        function buildDiorama() {
+            // 1. Sleek Dark Pedestal
+            const pedestal = new THREE.Mesh(
+                new THREE.BoxGeometry(BLOCK_W + 0.36, 0.38, BLOCK_D + 0.36),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.72, metalness: 0.2 })
+            );
+            pedestal.position.y = -0.19;
+            pedestal.receiveShadow = true;
+            scene.add(pedestal);
+
+            // 2. Dynamic Eroding Tuff Terrain Surface
+            terrainGeo = new THREE.PlaneGeometry(BLOCK_W, BLOCK_D, SEG_X, SEG_Z);
+            terrainGeo.rotateX(-Math.PI / 2);
+            terrainGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(terrainGeo.attributes.position.count * 3), 3));
+
+            terrainMesh = new THREE.Mesh(
+                terrainGeo,
+                new THREE.MeshStandardMaterial({
+                    vertexColors: true,
+                    roughness: 0.90,
+                    metalness: 0.03,
+                    flatShading: true
+                })
+            );
+            terrainMesh.castShadow = true;
+            terrainMesh.receiveShadow = true;
+            scene.add(terrainMesh);
+
+            // 3. Four Geological Cross-Section Walls (Ana Kaya + Volkanik Tüf + Basalt Rim)
+            const wallMat = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.92,
+                flatShading: true,
+                side: THREE.DoubleSide
+            });
+
+            frontWallGeo = createWallGeo(SEG_X, WALL_SEGS_V);
+            backWallGeo  = createWallGeo(SEG_X, WALL_SEGS_V);
+            leftWallGeo  = createWallGeo(SEG_Z, WALL_SEGS_V);
+            rightWallGeo = createWallGeo(SEG_Z, WALL_SEGS_V);
+
+            scene.add(new THREE.Mesh(frontWallGeo, wallMat));
+            scene.add(new THREE.Mesh(backWallGeo, wallMat));
+            scene.add(new THREE.Mesh(leftWallGeo, wallMat));
+            scene.add(new THREE.Mesh(rightWallGeo, wallMat));
+
+            // 4. Original Stage 1 Plateau Reference Wireframe ("İlk Arazi Seviyesi")
+            ghostGroup = new THREE.Group();
+            const ghostPlane = new THREE.Mesh(
+                new THREE.PlaneGeometry(BLOCK_W, BLOCK_D, 12, 8),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.28 })
+            );
+            ghostPlane.rotation.x = -Math.PI / 2;
+            ghostPlane.position.y = PLATEAU_CAP_Y + 0.05;
+            ghostGroup.add(ghostPlane);
+
+            const ghostEdges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(new THREE.BoxGeometry(BLOCK_W, 0.45, BLOCK_D)),
+                new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.55 })
+            );
+            ghostEdges.position.y = PLATEAU_TUFF_Y + 0.25;
+            ghostGroup.add(ghostEdges);
+            scene.add(ghostGroup);
+
+            // 5. Build 10 Morphable Fairy Chimneys (Tuff Cones + Dark Basalt Caps)
+            buildChimneys();
+
+            // 6. Build Interstitial Basalt Plateau Slabs (Form intact dark plateau at Stage 1, break up in Stage 2)
+            buildInterstitialCrustSlabs();
+
+            // 7. Build Sparse Dry Steppe Vegetation & Floor Rocks
+            buildSteppeDetails();
+
+            // 8. Build Animated Rain, Runoff Water Streaks & Wind Streamlines
+            buildWeatherEffects();
+
+            // 9. Build 3D Projected HTML Labels
+            setupLabels();
+
+            // Initial update at t = 0
+            updateSimulation(0);
+        }
+
+        function createWallGeo(segsH, segsV) {
+            const g = new THREE.PlaneGeometry(1, 1, segsH, segsV);
+            g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+            return g;
+        }
+
+        /**
+         * Builds a rocky, naturally faceted basalt cap geometry.
+         */
+        function createCapGeometry(radius, height, seed) {
+            const geo = new THREE.DodecahedronGeometry(1.0, 1);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                let vx = pos.getX(i);
+                let vy = pos.getY(i);
+                let vz = pos.getZ(i);
+
+                // Slightly flatter bottom, domed rocky top, organic jagged rim
+                const n = 1.0 + 0.16 * Math.sin(vx * 4.2 + seed) * Math.cos(vz * 3.8 - seed);
+                vx *= radius * n;
+                vz *= radius * n * (0.9 + 0.15 * Math.sin(seed * 2.1));
+                vy = vy > 0 ? vy * height * 0.72 * n : vy * height * 0.42;
+                pos.setXYZ(i, vx, vy, vz);
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function buildChimneys() {
+            const tuffMat = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.91,
+                metalness: 0.02,
+                flatShading: true
+            });
+
+            const basaltMat = new THREE.MeshStandardMaterial({
+                color: 0x353b45,
+                roughness: 0.88,
+                metalness: 0.08,
+                flatShading: true
+            });
+
+            const RAD_SEGS = 14;
+            const H_SEGS = 10;
+
+            CHIMNEY_SPECS.forEach((spec, idx) => {
+                // Pre-allocated cylinder geometry that we deform smoothly per simT
+                const bodyGeo = new THREE.CylinderGeometry(0.5, 1.0, 1.0, RAD_SEGS, H_SEGS, false);
+                bodyGeo.translate(0, 0.5, 0); // Base at y = 0, top at y = 1
+
+                // Store normalized (angle, heightFrac, noise) per vertex for fast zero-allocation morphing
+                const pos = bodyGeo.attributes.position;
+                const meta = [];
+                const colors = new Float32Array(pos.count * 3);
+                const cBase = new THREE.Color(0xc4956a);
+                const cMid  = new THREE.Color(0xe3c39d);
+                const cTop  = new THREE.Color(0xd9b38c);
+                const tmpC  = new THREE.Color();
+
+                for (let i = 0; i < pos.count; i++) {
+                    const vx = pos.getX(i);
+                    const vy = pos.getY(i); // 0 to 1
+                    const vz = pos.getZ(i);
+                    const angle = Math.atan2(vz, vx);
+                    const isCenterCap = Math.hypot(vx, vz) < 0.01;
+                    const flute = 1.0 + 0.09 * Math.sin(angle * 5 + spec.seed) + 0.05 * Math.cos(vy * 9 + spec.seed);
+                    meta.push({ angle, hFrac: vy, isCenterCap, flute });
+
+                    if (vy < 0.35) tmpC.copy(cBase).lerp(cMid, vy / 0.35);
+                    else tmpC.copy(cMid).lerp(cTop, (vy - 0.35) / 0.65);
+                    colors[i * 3] = tmpC.r;
+                    colors[i * 3 + 1] = tmpC.g;
+                    colors[i * 3 + 2] = tmpC.b;
+                }
+                bodyGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const bodyMesh = new THREE.Mesh(bodyGeo, tuffMat);
+                bodyMesh.position.set(spec.x, 1.0, spec.z);
+                bodyMesh.castShadow = true;
+                bodyMesh.receiveShadow = true;
+                scene.add(bodyMesh);
+
+                // Dark Hard Basalt / Andesite Cap
+                const capGeo = createCapGeometry(spec.capR, spec.capH, spec.seed);
+                const capMesh = new THREE.Mesh(capGeo, basaltMat);
+                capMesh.castShadow = true;
+                capMesh.receiveShadow = true;
+                scene.add(capMesh);
+
+                chimneys.push({
+                    spec,
+                    idx,
+                    bodyGeo,
+                    bodyMeta: meta,
+                    bodyMesh,
+                    capMesh
+                });
+            });
+        }
+
+        /**
+         * Interstitial dark basalt/andesite plateau crust pieces that fill the gaps between
+         * chimney caps at Stage 1 (t=0) so the plateau starts as a fractured dark caprock,
+         * then crack, tilt, shrink, and erode away during Stage 2!
+         */
+        function buildInterstitialCrustSlabs() {
+            const crustMat = new THREE.MeshStandardMaterial({
+                color: 0x3b424d,
+                roughness: 0.90,
+                metalness: 0.06,
+                flatShading: true
+            });
+
+            // Grid of slabs across plateau; skip points too close to chimney centers
+            for (let gx = -5.2; gx <= 5.2; gx += 1.45) {
+                for (let gz = -3.3; gz <= 3.3; gz += 1.45) {
+                    const jx = gx + Math.sin(gx * 3.1 + gz * 2.2) * 0.25;
+                    const jz = gz + Math.cos(gx * 2.4 - gz * 3.3) * 0.25;
+
+                    let nearChimney = false;
+                    for (const c of CHIMNEY_SPECS) {
+                        if (Math.hypot(jx - c.x, jz - c.z) < c.capR * 0.95) {
+                            nearChimney = true;
+                            break;
+                        }
+                    }
+                    if (nearChimney) continue;
+
+                    const sx = 1.25 + (Math.abs(Math.sin(jx * 2.7)) * 0.35);
+                    const sz = 1.25 + (Math.abs(Math.cos(jz * 2.3)) * 0.35);
+                    const slabGeo = new THREE.BoxGeometry(sx, 0.42, sz);
+                    const mesh = new THREE.Mesh(slabGeo, crustMat);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    scene.add(mesh);
+
+                    crustSlabs.push({
+                        mesh,
+                        x: jx,
+                        z: jz,
+                        rotY: (jx + jz) * 0.4,
+                        erodeDelay: 0.04 + (Math.abs(Math.sin(jx * 1.9 + jz * 2.7)) * 0.22)
+                    });
+                }
+            }
+        }
+
+        function buildSteppeDetails() {
+            const bushMat = new THREE.MeshStandardMaterial({ color: 0x6b7c42, roughness: 0.92, flatShading: true });
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.92, flatShading: true });
+
+            const pts = [
+                [-5.1, -2.8], [-2.8, -3.1], [0.2, -3.2], [2.5, -2.9], [4.9, -2.5],
+                [-5.2, 2.7], [-2.9, 2.9], [0.9, 3.1], [4.4, 2.6], [-0.4, -0.5],
+                [1.9, -0.4], [-3.0, -0.3], [4.6, -0.2], [-4.8, -0.6], [1.4, 2.9]
+            ];
+
+            pts.forEach(([x, z], i) => {
+                const isBush = i % 2 === 0;
+                const mesh = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(isBush ? 0.19 : 0.14, 0),
+                    isBush ? bushMat : rockMat
+                );
+                mesh.scale.set(1.2, isBush ? 0.72 : 0.6, 1.1);
+                mesh.castShadow = true;
+                scene.add(mesh);
+                steppeProps.push({ mesh, x, z });
+            });
+        }
+
+        function buildWeatherEffects() {
+            // 1. Falling Rain Particles (InstancedMesh)
+            const RAIN_COUNT = 220;
+            const rGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.42, 4);
+            const rMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65 });
+            rainMesh = new THREE.InstancedMesh(rGeo, rMat, RAIN_COUNT);
+            for (let i = 0; i < RAIN_COUNT; i++) {
+                rainData.push({
+                    x: (Math.random() - 0.5) * (BLOCK_W - 0.5),
+                    y: 2.0 + Math.random() * 6.0,
+                    z: (Math.random() - 0.5) * (BLOCK_D - 0.5),
+                    speed: 6.5 + Math.random() * 3.5
+                });
+            }
+            scene.add(rainMesh);
+
+            // 2. Runoff Water / Mud Streaks Flowing Down Gullies (InstancedMesh)
+            const RUNOFF_COUNT = 95;
+            const roGeo = new THREE.SphereGeometry(0.058, 6, 6);
+            const roMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
+            runoffMesh = new THREE.InstancedMesh(roGeo, roMat, RUNOFF_COUNT);
+            for (let i = 0; i < RUNOFF_COUNT; i++) {
+                runoffData.push({
+                    x: (Math.random() - 0.5) * (BLOCK_W - 1.2),
+                    z: Z_MIN + Math.random() * BLOCK_D,
+                    speed: 1.4 + Math.random() * 1.1
+                });
+            }
+            scene.add(runoffMesh);
+
+            // 3. Swirling Wind Streamlines Around Chimney Necks (InstancedMesh + Curved Guides)
+            windGroup = new THREE.Group();
+            const WIND_COUNT = 90;
+            const wGeo = new THREE.CapsuleGeometry(0.022, 0.45, 4, 5);
+            wGeo.rotateZ(Math.PI / 2);
+            const wMat = new THREE.MeshBasicMaterial({ color: 0x99f6e4, transparent: true, opacity: 0.58 });
+            windMesh = new THREE.InstancedMesh(wGeo, wMat, WIND_COUNT);
+            for (let i = 0; i < WIND_COUNT; i++) {
+                windParticles.push({
+                    x: (Math.random() - 0.5) * (BLOCK_W + 2.0),
+                    y: 2.3 + Math.random() * 1.75,
+                    z: (Math.random() - 0.5) * (BLOCK_D - 0.8),
+                    speed: 2.8 + Math.random() * 2.0,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+            windGroup.add(windMesh);
+            scene.add(windGroup);
+        }
+
+        // =========================================================================
+        // 4. CONTINUOUS 4-STAGE MORPHING UPDATE (ZERO ALLOCATIONS)
+        // =========================================================================
+
+        const COL = {
+            tuffLight: new THREE.Color(0xe6ccb2),
+            tuffMid:   new THREE.Color(0xd4a373),
+            tuffDark:  new THREE.Color(0xb07d56),
+            gullyWet:  new THREE.Color(0x946b4c),
+            bedrock:   new THREE.Color(0x4a423d),
+            bedrockDk: new THREE.Color(0x36302c),
+            basalt:    new THREE.Color(0x363c46)
+        };
+
+        function updateSimulation(t) {
+            // 1. Update Dynamic Tuff Terrain Mesh
+            const pos = terrainGeo.attributes.position;
+            const col = terrainGeo.attributes.color;
+            const c = new THREE.Color();
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                const y = getTerrainY(x, z, t);
+                pos.setY(i, y);
+
+                if (y > 3.6) c.copy(COL.tuffLight);
+                else if (y > 2.3) c.copy(COL.tuffMid);
+                else if (y > 1.45) c.copy(COL.tuffDark);
+                else c.copy(COL.gullyWet);
+
+                col.setXYZ(i, c.r, c.g, c.b);
+            }
+            pos.needsUpdate = true;
+            col.needsUpdate = true;
+            terrainGeo.computeVertexNormals();
+
+            // 2. Update 4 Geological Cross-Section Walls
+            updateCutawayWall(frontWallGeo, SEG_X, WALL_SEGS_V, (u) => [X_MIN + u * BLOCK_W, Z_MAX], t);
+            updateCutawayWall(backWallGeo,  SEG_X, WALL_SEGS_V, (u) => [X_MAX - u * BLOCK_W, Z_MIN], t);
+            updateCutawayWall(leftWallGeo,  SEG_Z, WALL_SEGS_V, (u) => [X_MIN, Z_MIN + u * BLOCK_D], t);
+            updateCutawayWall(rightWallGeo, SEG_Z, WALL_SEGS_V, (u) => [X_MAX, Z_MAX - u * BLOCK_D], t);
+
+            // 3. Update Interstitial Basalt Plateau Crust Slabs (Intact at t=0, fracture & erode in Stage 2)
+            for (const s of crustSlabs) {
+                const localT = smoothstep(s.erodeDelay, s.erodeDelay + 0.30, t);
+                if (localT >= 0.99) {
+                    s.mesh.visible = false;
+                    continue;
+                }
+                s.mesh.visible = true;
+                const groundY = getTerrainY(s.x, s.z, t);
+                // Slabs sit on plateau at t=0, then fracture, tilt slightly, shrink & erode away
+                const scale = 1.0 - localT * 0.92;
+                s.mesh.scale.set(scale, scale, scale);
+                s.mesh.position.set(s.x, groundY + 0.20 * scale, s.z);
+                s.mesh.rotation.set(localT * 0.45, s.rotY, -localT * 0.35);
+            }
+
+            // 4. Update 10 Fairy Chimneys (Bodies + Overhanging Caps + Stage 4 Cap Detachment!)
+            let standingCaps = 0;
+
+            for (const ch of chimneys) {
+                const sp = ch.spec;
+                const floorY = getTerrainY(sp.x, sp.z, t);
+                const bodyBaseY = Math.max(BASE_ROCK_Y + 0.05, floorY - 0.35);
+
+                // Calculate cap detachment & fall progress in Stage 4
+                let fallP = 0;
+                if (sp.fallStart !== null && t > sp.fallStart) {
+                    fallP = Math.min(1, (t - sp.fallStart) / 0.075);
+                }
+                const hasLostCap = fallP > 0.15;
+                if (!hasLostCap) standingCaps++;
+
+                // After losing its cap, the exposed soft tuff cone rapidly shrinks & rounds off!
+                let postLossErode = 0;
+                if (sp.fallStart !== null && t > sp.fallStart + 0.02) {
+                    postLossErode = Math.min(1, (t - (sp.fallStart + 0.02)) / 0.13);
+                }
+
+                // Chimney top height
+                const topY = sp.topY - postLossErode * 1.85;
+                const bodyH = Math.max(0.55, topY - bodyBaseY);
+
+                ch.bodyMesh.position.set(sp.x, bodyBaseY, sp.z);
+
+                // Deform body cylinder vertices into an emerging column -> sculpted conical fairy chimney -> pinched neck -> rounded eroded nub
+                const bPos = ch.bodyGeo.attributes.position;
+                const emerge = smoothstep(0.08, 0.62, t);          // 0 at plateau, 1 at full iconic chimney
+                const neckPinch = smoothstep(0.32, 0.98, t);       // Neck narrows progressively
+
+                for (let i = 0; i < bPos.count; i++) {
+                    const m = ch.bodyMeta[i];
+                    const h = m.hFrac; // 0 (bottom) .. 1 (top)
+                    let r;
+
+                    if (m.isCenterCap) {
+                        r = 0;
+                    } else {
+                        // Broad base tapering up to a narrow neck just under the basalt cap
+                        const baseRad = sp.baseR * (1.22 - emerge * 0.22) * (1.0 - postLossErode * 0.32);
+                        const neckRad = sp.capR * (1.05 - emerge * 0.45 - neckPinch * 0.30);
+                        const minNeck = Math.max(0.14, neckRad);
+
+                        // Conical taper with subtle pinched waist near h = 0.85
+                        const coneR = THREE.MathUtils.lerp(baseRad, minNeck, Math.pow(h, 0.88));
+                        const waistIndent = 1.0 - 0.18 * neckPinch * Math.exp(-Math.pow((h - 0.86) / 0.16, 2));
+
+                        // If cap fell off, round off the top dome smoothly
+                        const domeRound = postLossErode > 0
+                            ? 1.0 - postLossErode * 0.55 * Math.pow(h, 3.0)
+                            : 1.0;
+
+                        r = Math.max(0.06, coneR * waistIndent * domeRound * m.flute);
+                    }
+
+                    const vx = Math.cos(m.angle) * r;
+                    const vz = Math.sin(m.angle) * r;
+                    // Slightly dome the center top when cap is gone
+                    const vy = h * bodyH - (postLossErode * 0.12 * (1 - (m.isCenterCap ? 1 : 0)) * Math.pow(h, 4));
+                    bPos.setXYZ(i, vx, vy, vz);
+                }
+                bPos.needsUpdate = true;
+                ch.bodyGeo.computeVertexNormals();
+
+                // Position & Orient Dark Basalt / Andesite Cap
+                // At t=0, caps are slightly wider/flatter to merge with the plateau crust; by Stage 3 they are iconic mushrooms
+                const capSpread = 1.0 + (1 - emerge) * 0.38;
+                ch.capMesh.scale.set(capSpread, 1.0, capSpread);
+
+                if (fallP <= 0) {
+                    // Perched securely on top (with subtle nervous tilt right before falling!)
+                    let preTilt = 0;
+                    if (sp.fallStart !== null && t > sp.fallStart - 0.08) {
+                        preTilt = smoothstep(sp.fallStart - 0.08, sp.fallStart, t) * 0.24;
+                    }
+                    ch.capMesh.position.set(sp.x, topY + sp.capH * 0.22, sp.z);
+                    ch.capMesh.rotation.set(preTilt * sp.fallDir[1], sp.seed, -preTilt * sp.fallDir[0]);
+                } else {
+                    // Parabolic fall & roll onto the eroded valley floor!
+                    const landX = sp.x + sp.fallDir[0] * 1.45;
+                    const landZ = sp.z + sp.fallDir[1] * 1.45;
+                    const landY = getTerrainY(landX, landZ, t) + sp.capH * 0.22;
+
+                    const curX = THREE.MathUtils.lerp(sp.x, landX, fallP);
+                    const curZ = THREE.MathUtils.lerp(sp.z, landZ, fallP);
+                    // Gravity parabola
+                    const startY = sp.topY + sp.capH * 0.22;
+                    const curY = startY * (1 - fallP * fallP) + landY * (fallP * fallP);
+
+                    ch.capMesh.position.set(curX, Math.max(landY, curY), curZ);
+                    ch.capMesh.rotation.set(
+                        fallP * 2.2 * sp.fallDir[1],
+                        sp.seed + fallP * 1.1,
+                        -fallP * 2.4 * sp.fallDir[0]
+                    );
+                }
+            }
+
+            // 5. Update Steppe Vegetation & Floor Pebbles
+            for (const p of steppeProps) {
+                const gy = getTerrainY(p.x, p.z, t);
+                p.mesh.position.set(p.x, gy + 0.05, p.z);
+                p.mesh.visible = t > 0.22;
+            }
+
+            // 6. Update Ghost Wireframe Visibility (Compare against original plateau height)
+            ghostGroup.visible = showGhost && t > 0.04;
+
+            // 7. Update Dynamic Stage 4 Fallen Cap Label
+            if (fallLabelItem) {
+                fallLabelItem.hiddenBySim = t < 0.80;
+            }
+
+            // 8. Update HUD Metrics & Dynamic Konu Özeti
+            updateHUD(t, standingCaps);
+        }
+
+        function updateCutawayWall(geo, segsH, segsV, xzFn, t) {
+            const pos = geo.attributes.position;
+            const col = geo.attributes.color;
+            const c = new THREE.Color();
+
+            let idx = 0;
+            for (let iy = 0; iy <= segsV; iy++) {
+                const vFrac = 1 - iy / segsV; // 1 at top edge, 0 at bottom
+                for (let ix = 0; ix <= segsH; ix++) {
+                    const uFrac = ix / segsH;
+                    const [x, z] = xzFn(uFrac);
+                    const topY = getTerrainY(x, z, t);
+                    const y = topY * vFrac;
+                    pos.setXYZ(idx, x, y, z);
+
+                    // Distinct geological cross-section layers:
+                    // Bottom: Ana Kaya (dark brown-gray)
+                    // Middle: Volkanik Tüf (warm cream/ochre bands)
+                    // Top rim at Stage 1: Dark basalt cap edge
+                    if (y < BASE_ROCK_Y + Math.sin(x * 0.5) * 0.08) {
+                        c.copy(y < 0.4 ? COL.bedrockDk : COL.bedrock);
+                    } else if (vFrac > 0.94 && t < 0.25) {
+                        c.copy(COL.basalt);
+                    } else {
+                        const band = Math.sin(y * 3.8 + x * 0.22) * 0.5 + 0.5;
+                        c.copy(COL.tuffMid).lerp(COL.tuffLight, band * 0.75);
+                    }
+
+                    col.setXYZ(idx, c.r, c.g, c.b);
+                    idx++;
+                }
+            }
+            pos.needsUpdate = true;
+            col.needsUpdate = true;
+            geo.computeVertexNormals();
+        }
+
+        // =========================================================================
+        // 5. 3D PROJECTED LABELS & HUD UPDATES
+        // =========================================================================
+
+        function addLabel(text, colorHex, worldPos) {
+            const el = document.createElement('div');
+            el.className = 'label-3d';
+            el.innerHTML = `<span class="label-dot" style="background:${colorHex}"></span><span>${text}</span>`;
+            el.style.display = showLabels ? 'flex' : 'none';
+            document.getElementById('labels-layer').appendChild(el);
+            const item = { element: el, pos: worldPos.clone(), hiddenBySim: false };
+            labels.push(item);
+            return item;
+        }
+
+        function setupLabels() {
+            addLabel('Sert Kayaç (Bazalt / Andezit Şapka)', '#94a3b8', new THREE.Vector3(-1.8, 4.95, 0.6));
+            addLabel('Yumuşak Kayaç (Volkanik Tüf)', '#fbbf24', new THREE.Vector3(-1.8, 2.75, 0.6));
+            addLabel('Alt Tabaka / Ana Kaya', '#a8a29e', new THREE.Vector3(-3.8, 0.45, Z_MAX + 0.22));
+            addLabel('Aşınma Kanalları (Sel Suları)', '#38bdf8', new THREE.Vector3(1.9, 1.55, -0.3));
+            fallLabelItem = addLabel('Düşen Şapka & Aşınan Gövde', '#f87171', new THREE.Vector3(1.1, 2.55, 1.4));
+            fallLabelItem.hiddenBySim = true;
+        }
+
+        function updateLabelsProjection() {
+            if (!showLabels) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const v = new THREE.Vector3();
+
+            for (const lbl of labels) {
+                if (lbl.hiddenBySim) {
+                    lbl.element.style.opacity = '0';
+                    continue;
+                }
+                v.copy(lbl.pos).project(camera);
+                if (v.z > 1) {
+                    lbl.element.style.opacity = '0';
+                } else {
+                    lbl.element.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+                    lbl.element.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+                    lbl.element.style.opacity = '1';
+                }
+            }
+        }
+
+        function updateHUD(t, standingCaps) {
+            let sIdx = 0;
+            if (t >= 0.80) sIdx = 3;
+            else if (t >= 0.55) sIdx = 2;
+            else if (t >= 0.25) sIdx = 1;
+
+            const meta = STAGE_META[sIdx];
+            document.getElementById('metric-stage').textContent = meta.name;
+            document.getElementById('metric-agent').textContent = meta.agent;
+            document.getElementById('metric-caps').textContent = `${standingCaps} / ${CHIMNEY_SPECS.length}`;
+
+            const erosionPct = Math.round(t * 92);
+            document.getElementById('metric-erosion').textContent = `%${erosionPct}`;
+            document.getElementById('bar-erosion').style.width = `${erosionPct}%`;
+
+            // Konu Özeti dynamic card
+            document.getElementById('summary-stage-title').textContent = meta.name;
+            document.getElementById('summary-stage-tag').textContent = meta.tag;
+            document.getElementById('summary-stage-desc').textContent = meta.desc;
+
+            // Bottom stage pill & slider sync
+            const pill = document.getElementById('stage-pill');
+            pill.textContent = meta.name;
+            if (sIdx === 3) {
+                pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-500/25 text-rose-300 border border-rose-400/40';
+            } else if (sIdx === 2) {
+                pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/25 text-emerald-300 border border-emerald-400/40';
+            } else if (sIdx === 1) {
+                pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500/25 text-amber-300 border border-amber-400/40';
+            } else {
+                pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-500/25 text-sky-300 border border-sky-400/40';
+            }
+
+            document.getElementById('slider-time').value = (t * 100).toFixed(1);
+            document.getElementById('val-time').textContent = `${Math.round(t * 100)}%`;
+        }
+
+        // =========================================================================
+        // 6. ANIMATION LOOP (PLAYBACK, RAIN, RUNOFF, WIND)
+        // =========================================================================
+
+        const dummy = new THREE.Object3D();
+
+        function animateEffects(dt, elapsed) {
+            if (isPlaying) {
+                simT += dt * 0.075 * simSpeed;
+                if (simT >= 1.0) {
+                    simT = 1.0;
+                    isPlaying = false;
+                    syncPlayUI();
+                }
+                updateSimulation(simT);
+            }
+
+            // 1. Rain & Runoff Streaks
+            rainMesh.visible = showRain;
+            runoffMesh.visible = showRain;
+
+            if (showRain) {
+                for (let i = 0; i < rainData.length; i++) {
+                    const r = rainData[i];
+                    r.y -= r.speed * dt * simSpeed;
+                    if (r.y < 1.2) {
+                        r.y = 6.2 + Math.random() * 2.2;
+                    }
+                    dummy.position.set(r.x, r.y, r.z);
+                    dummy.rotation.set(0, 0, -0.08);
+                    dummy.scale.set(1, 1, 1);
+                    dummy.updateMatrix();
+                    rainMesh.setMatrixAt(i, dummy.matrix);
+                }
+                rainMesh.instanceMatrix.needsUpdate = true;
+
+                for (let i = 0; i < runoffData.length; i++) {
+                    const ro = runoffData[i];
+                    ro.z += ro.speed * dt * simSpeed;
+                    ro.x += 0.15 * Math.sin(ro.z * 1.4) * dt * simSpeed;
+                    if (ro.z > Z_MAX - 0.15 || Math.abs(ro.x) > X_MAX - 0.3) {
+                        ro.z = Z_MIN + 0.25;
+                        ro.x = (Math.random() - 0.5) * (BLOCK_W - 1.2);
+                    }
+                    const gy = getTerrainY(ro.x, ro.z, simT) + 0.08;
+                    dummy.position.set(ro.x, gy, ro.z);
+                    dummy.rotation.set(0, 0, 0);
+                    dummy.scale.set(0.85, 0.38, 2.4);
+                    dummy.updateMatrix();
+                    runoffMesh.setMatrixAt(i, dummy.matrix);
+                }
+                runoffMesh.instanceMatrix.needsUpdate = true;
+            }
+
+            // 2. Swirling Wind Streamlines Around Chimney Necks
+            windGroup.visible = showWind;
+            if (showWind) {
+                for (let i = 0; i < windParticles.length; i++) {
+                    const w = windParticles[i];
+                    w.x += w.speed * dt * simSpeed;
+                    if (w.x > X_MAX + 1.2) {
+                        w.x = X_MIN - 1.2;
+                        w.z = (Math.random() - 0.5) * (BLOCK_D - 0.8);
+                    }
+                    const swirlZ = w.z + Math.sin(w.x * 0.9 + w.phase + elapsed * 1.4) * 0.45;
+                    const swirlY = w.y + Math.cos(w.x * 0.7 + w.phase) * 0.16;
+                    const yaw = Math.atan2(0.45 * 0.9 * Math.cos(w.x * 0.9 + w.phase + elapsed * 1.4), 1.0);
+
+                    dummy.position.set(w.x, swirlY, swirlZ);
+                    dummy.rotation.set(0, -yaw, 0);
+                    dummy.scale.set(1.2, 0.8, 0.8);
+                    dummy.updateMatrix();
+                    windMesh.setMatrixAt(i, dummy.matrix);
+                }
+                windMesh.instanceMatrix.needsUpdate = true;
+            }
+        }
+
+        // =========================================================================
+        // 7. UI EVENT LISTENERS & INITIALIZATION
+        // =========================================================================
+
+        function syncPlayUI() {
+            document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
+            document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
+            document.getElementById('text-play').textContent = isPlaying ? 'Duraklat' : 'Oynat';
+        }
+
+        function setToggleStyle(btn, active, activeClasses, pillActiveClasses) {
+            const pill = btn.querySelector('.status-pill');
+            if (active) {
+                btn.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition text-left ${activeClasses}`;
+                pill.textContent = 'Açık';
+                pill.className = `status-pill text-[10px] px-1.5 py-0.5 rounded ml-1 ${pillActiveClasses}`;
+            } else {
+                btn.className = 'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-400 border border-slate-700 hover:bg-slate-700/80 transition text-left';
+                pill.textContent = 'Kapalı';
+                pill.className = 'status-pill text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 ml-1';
+            }
+        }
+
+        function setupUI() {
+            // Play / Pause
+            document.getElementById('btn-play').addEventListener('click', () => {
+                if (!isPlaying && simT >= 0.99) simT = 0;
+                isPlaying = !isPlaying;
+                syncPlayUI();
+            });
+
+            // Reset
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                isPlaying = false;
+                simT = 0;
+                syncPlayUI();
+                updateSimulation(0);
+            });
+
+            // Speed buttons
+            const speedBtns = document.querySelectorAll('.speed-btn');
+            speedBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    simSpeed = parseFloat(btn.dataset.speed);
+                    speedBtns.forEach(b => {
+                        b.className = 'speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+                    });
+                    btn.className = 'speed-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 transition';
+                });
+            });
+
+            // Timeline Slider
+            document.getElementById('slider-time').addEventListener('input', (e) => {
+                isPlaying = false;
+                syncPlayUI();
+                simT = parseFloat(e.target.value) / 100;
+                updateSimulation(simT);
+            });
+
+            // 4 Quick-Jump Stage Buttons
+            document.querySelectorAll('.stage-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    isPlaying = false;
+                    syncPlayUI();
+                    simT = parseFloat(btn.dataset.jump) / 100;
+                    updateSimulation(simT);
+                });
+            });
+
+            // Camera Presets
+            const camBtns = document.querySelectorAll('.cam-btn');
+            camBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const preset = CAM_PRESETS[btn.dataset.cam];
+                    if (!preset) return;
+                    targetCamPos.set(...preset.pos);
+                    targetLookAt.set(...preset.target);
+                    camLerp = true;
+
+                    camBtns.forEach(b => {
+                        b.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+                    });
+                    btn.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow-sm transition';
+                });
+            });
+
+            // Visual Toggles
+            const btnRain = document.getElementById('toggle-rain');
+            btnRain.addEventListener('click', () => {
+                showRain = !showRain;
+                setToggleStyle(btnRain, showRain, 'bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30', 'bg-sky-500 text-slate-950');
+            });
+
+            const btnWind = document.getElementById('toggle-wind');
+            btnWind.addEventListener('click', () => {
+                showWind = !showWind;
+                setToggleStyle(btnWind, showWind, 'bg-teal-500/20 text-teal-300 border border-teal-400/50 hover:bg-teal-500/30', 'bg-teal-400 text-slate-950');
+            });
+
+            const btnGhost = document.getElementById('toggle-ghost');
+            btnGhost.addEventListener('click', () => {
+                showGhost = !showGhost;
+                ghostGroup.visible = showGhost && simT > 0.04;
+                setToggleStyle(btnGhost, showGhost, 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 hover:bg-cyan-500/30', 'bg-cyan-400 text-slate-950');
+            });
+
+            const btnLabels = document.getElementById('toggle-labels');
+            btnLabels.addEventListener('click', () => {
+                showLabels = !showLabels;
+                labels.forEach(l => l.element.style.display = showLabels ? 'flex' : 'none');
+                setToggleStyle(btnLabels, showLabels, 'bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30', 'bg-amber-400 text-slate-950');
+            });
+
+            // Right Panel Tabs (Konu Özeti / Uygulama Soruları)
+            const tabBtnSum = document.getElementById('tab-btn-summary');
+            const tabBtnQ   = document.getElementById('tab-btn-questions');
+            const tabSum    = document.getElementById('tab-content-summary');
+            const tabQ      = document.getElementById('tab-content-questions');
+
+            tabBtnSum.addEventListener('click', () => {
+                tabSum.classList.remove('hidden');
+                tabQ.classList.add('hidden');
+                tabBtnSum.className = 'py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 shadow-sm transition';
+                tabBtnQ.className = 'py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition';
+            });
+
+            tabBtnQ.addEventListener('click', () => {
+                tabQ.classList.remove('hidden');
+                tabSum.classList.add('hidden');
+                tabBtnQ.className = 'py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 shadow-sm transition';
+                tabBtnSum.className = 'py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition';
+            });
+
+            // Accordion Answer Buttons for the 3 Textbook Questions
+            document.querySelectorAll('.q-toggle-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const ans = document.getElementById(btn.dataset.target);
+                    const isHidden = ans.classList.toggle('hidden');
+                    btn.querySelector('span').textContent = isHidden ? 'Cevabı Göster' : 'Cevabı Gizle';
+                    btn.querySelector('svg').style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+                });
+            });
+
+            // Collapsible Left & Right Panels
+            const leftPanel = document.getElementById('left-panel');
+            const leftBody  = document.getElementById('left-body');
+            const leftChev  = document.getElementById('left-chevron');
+            let leftCollapsed = false;
+
+            document.getElementById('left-header').addEventListener('click', () => {
+                if (window.innerWidth < 768) leftPanel.classList.add('hidden');
+                else {
+                    leftCollapsed = !leftCollapsed;
+                    leftBody.classList.toggle('hidden', leftCollapsed);
+                    leftChev.style.transform = leftCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+            document.getElementById('btn-left-mobile').addEventListener('click', () => {
+                leftPanel.classList.toggle('hidden');
+                leftBody.classList.remove('hidden');
+            });
+
+            const infoPanel = document.getElementById('info-panel');
+            const infoBody  = document.getElementById('info-body');
+            const infoChev  = document.getElementById('info-chevron');
+            let infoCollapsed = false;
+
+            document.getElementById('info-header').addEventListener('click', () => {
+                if (window.innerWidth < 1024) infoPanel.classList.add('hidden');
+                else {
+                    infoCollapsed = !infoCollapsed;
+                    infoBody.classList.toggle('hidden', infoCollapsed);
+                    infoChev.style.transform = infoCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+            document.getElementById('btn-info-mobile').addEventListener('click', () => {
+                infoPanel.classList.toggle('hidden');
+                infoBody.classList.remove('hidden');
+            });
+        }
+
+        function init() {
+            try {
+                const container = document.getElementById('canvas-container');
+
+                scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x0f172a, 0.013);
+
+                camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 140);
+                camera.position.set(...CAM_PRESETS.general.pos);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.12;
+                container.appendChild(renderer.domElement);
+
+                controls = new OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.06;
+                controls.maxPolarAngle = Math.PI / 2 - 0.03;
+                controls.minDistance = 4.5;
+                controls.maxDistance = 28;
+                controls.target.set(...CAM_PRESETS.general.target);
+                controls.addEventListener('start', () => { camLerp = false; });
+
+                // Warm Cappadocia Sunlight + Hemisphere Fill
+                const hemi = new THREE.HemisphereLight(0xfef3c7, 0x334155, 0.92);
+                hemi.position.set(0, 22, 0);
+                scene.add(hemi);
+
+                const sun = new THREE.DirectionalLight(0xfffbeb, 1.58);
+                sun.position.set(11, 17, 10);
+                sun.castShadow = true;
+                sun.shadow.mapSize.width = 2048;
+                sun.shadow.mapSize.height = 2048;
+                sun.shadow.camera.left = -10;
+                sun.shadow.camera.right = 10;
+                sun.shadow.camera.top = 10;
+                sun.shadow.camera.bottom = -10;
+                sun.shadow.bias = -0.0005;
+                scene.add(sun);
+
+                const rim = new THREE.DirectionalLight(0x38bdf8, 0.45);
+                rim.position.set(-10, 8, -10);
+                scene.add(rim);
+
+                // Ground Shadow Receiver
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(70, 70),
+                    new THREE.ShadowMaterial({ opacity: 0.25 })
+                );
+                floor.rotation.x = -Math.PI / 2;
+                floor.position.y = -0.39;
+                floor.receiveShadow = true;
+                scene.add(floor);
+
+                buildDiorama();
+                setupUI();
+
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                let lastTime = performance.now();
+                let elapsed = 0;
+
+                function animate(now) {
+                    requestAnimationFrame(animate);
+                    const dt = Math.min(0.05, (now - lastTime) / 1000);
+                    lastTime = now;
+                    elapsed += dt;
+
+                    if (camLerp) {
+                        camera.position.lerp(targetCamPos, 0.08);
+                        controls.target.lerp(targetLookAt, 0.08);
+                        if (camera.position.distanceTo(targetCamPos) < 0.05) camLerp = false;
+                    }
+
+                    controls.update();
+                    animateEffects(dt, elapsed);
+                    renderer.render(scene, camera);
+                    updateLabelsProjection();
+                }
+
+                requestAnimationFrame(animate);
+            } catch (err) {
+                console.error('3B Sahne Hatası:', err);
+                const box = document.getElementById('error-box');
+                box.textContent = '3B sahne başlatılırken bir hata oluştu. Lütfen tarayıcınızın WebGL desteklediğinden emin olun.';
+                box.classList.remove('hidden');
+            }
+        }
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

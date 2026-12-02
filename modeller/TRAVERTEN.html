@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Traverten Oluşumu — 3B İnteraktif Model</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Three.js ES Module CDN Import Map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at 50% 20%, #1e3a5f 0%, #0f172a 55%, #020617 100%);
+            color: #f8fafc;
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            outline: none;
+        }
+        /* Glassmorphism Dark HUD Panels */
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+        }
+        /* 3D Projected HTML Floating Labels */
+        #labels-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+        .label-3d {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #f8fafc;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            transition: opacity 0.16s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .label-3d::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -5px;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid rgba(15, 23, 42, 0.92);
+        }
+        .label-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        /* Timeline Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 7px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #38bdf8 0%, #22d3ee 35%, #f8fafc 70%, #06b6d4 100%);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #0891b2;
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.8);
+            transition: transform 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.14);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            border: 3px solid #0891b2;
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.8);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D Projected HTML Labels Layer -->
+    <div id="labels-layer"></div>
+
+    <!-- Top Navigation Bar (Title + Camera Presets + Mobile Toggles) -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <!-- Brand & Title -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-sky-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 flex-shrink-0">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 18h18M4 14c2.5 0 3.5-2 6-2s3.5 2 6 2 3-1 4-2M5 10c2 0 3-1.5 5-1.5S13 10 15 10s2.5-1 4-1.5"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight">Traverten Oluşumu — 3B İnteraktif Model</h1>
+                        <p class="text-[11px] sm:text-xs font-medium text-slate-400">10. Sınıf Coğrafya • Karstik Biriktirme Şekli (Pamukkale Tipi)</p>
+                    </div>
+                </div>
+
+                <!-- Camera Presets & Mobile Drawer Buttons -->
+                <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+                    <div class="flex items-center bg-slate-800/90 rounded-xl p-1 border border-slate-700/80">
+                        <button data-cam="general" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950 shadow-sm transition whitespace-nowrap">3B Genel</button>
+                        <button data-cam="underground" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap">Yer Altı Kesiti</button>
+                        <button data-cam="terraces" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap">Teras Yakın Çekim</button>
+                        <button data-cam="top" class="cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap">Üstten</button>
+                    </div>
+
+                    <button id="btn-left-mobile" class="md:hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold text-xs border border-slate-600/70 transition">
+                        Kontroller
+                    </button>
+                    <button id="btn-info-mobile" class="lg:hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-xs border border-slate-600/70 transition">
+                        Ders Notu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Left Collapsible Panel: Görünüm ve Ölçümler -->
+    <aside id="left-panel" class="fixed left-3 top-24 sm:top-20 z-20 w-64 sm:w-72 hud-panel rounded-2xl overflow-hidden hidden md:block">
+        <div id="left-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Görünüm ve Ölçümler</span>
+            </div>
+            <svg id="left-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="left-body" class="p-3.5 space-y-3 max-h-[58vh] overflow-y-auto">
+            <!-- Layer Toggles -->
+            <div class="space-y-1.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Katman Anahtarları</p>
+
+                <button id="toggle-xray" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700/80 transition text-left">
+                    <span>🔍 X-Ray (Yer Altı Akışı)</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 ml-1">Kapalı</span>
+                </button>
+
+                <button id="toggle-water" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30 transition text-left">
+                    <span>💧 Su Akışı ve Buhar</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-sky-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-co2" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-teal-500/20 text-teal-200 border border-teal-400/50 hover:bg-teal-500/30 transition text-left">
+                    <span>🫧 CO₂ Kabarcıkları</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-teal-400 text-slate-950 ml-1">Açık</span>
+                </button>
+
+                <button id="toggle-labels" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30 transition text-left">
+                    <span>🏷️ 3B Etiketler</span>
+                    <span class="status-pill text-[10px] px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 ml-1">Açık</span>
+                </button>
+            </div>
+
+            <!-- Live Dynamic Measurements -->
+            <div class="pt-3 border-t border-slate-700/80 space-y-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Anlık Göstergeler</p>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-slate-800/80 p-2 rounded-xl border border-slate-700/70">
+                        <p class="text-[10px] text-slate-400 font-semibold">Su Sıcaklığı</p>
+                        <p id="metric-temp" class="text-sm font-extrabold text-orange-300">36 °C</p>
+                    </div>
+                    <div class="bg-slate-800/80 p-2 rounded-xl border border-slate-700/70">
+                        <p class="text-[10px] text-slate-400 font-semibold">Teras Kalınlığı</p>
+                        <p id="metric-thick" class="text-sm font-extrabold text-white">0 cm</p>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] font-semibold mb-1">
+                        <span class="text-slate-300">CO₂ Çıkış Oranı</span>
+                        <span id="metric-co2" class="text-teal-300 font-extrabold">%5</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="bar-co2" class="h-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all duration-150" style="width: 5%"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px] font-semibold mb-1">
+                        <span class="text-slate-300">CaCO₃ Çökelme Hızı</span>
+                        <span id="metric-caco3" class="text-cyan-200 font-extrabold">Çok Düşük</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="bar-caco3" class="h-full bg-gradient-to-r from-slate-200 via-cyan-300 to-white transition-all duration-150" style="width: 4%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Collapsible Panel: 2 Tabs ("Konu Özeti" & "Kimya & Pamukkale") -->
+    <aside id="info-panel" class="fixed right-3 top-24 sm:top-20 z-20 w-[calc(100%-24px)] max-w-xs sm:max-w-sm hud-panel rounded-2xl overflow-hidden hidden lg:block">
+        <div id="info-header" class="px-3.5 py-2.5 bg-slate-800/90 border-b border-slate-700/80 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-100">Ders Kartı</span>
+            </div>
+            <svg id="info-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </div>
+
+        <div id="info-body">
+            <!-- Two Tabs -->
+            <div class="grid grid-cols-2 p-1.5 bg-slate-900/70 border-b border-slate-700/70 gap-1">
+                <button id="tab-btn-summary" class="py-1.5 rounded-xl text-xs font-extrabold bg-cyan-500 text-slate-950 shadow-sm transition">
+                    Konu Özeti
+                </button>
+                <button id="tab-btn-chem" class="py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition">
+                    Kimya &amp; Pamukkale
+                </button>
+            </div>
+
+            <!-- Tab 1: Konu Özeti -->
+            <div id="tab-content-summary" class="p-3.5 text-xs leading-relaxed text-slate-300 space-y-2.5 max-h-[52vh] overflow-y-auto">
+                <div class="p-2.5 rounded-xl bg-cyan-500/15 border border-cyan-400/35">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span id="summary-stage-title" class="font-extrabold text-cyan-300 text-xs">1. Yer Altında Çözünme</span>
+                        <span id="summary-stage-tag" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/30 text-cyan-200">%0 - %25</span>
+                    </div>
+                    <p id="summary-stage-desc" class="text-slate-200 text-[11.5px]"></p>
+                </div>
+
+                <div class="p-2.5 rounded-xl bg-slate-800/75 border border-slate-700/70 space-y-1.5">
+                    <p class="font-bold text-amber-300 text-[11px] uppercase tracking-wide">Traverten Nasıl Oluşur?</p>
+                    <p class="text-[11.5px]">Yer altında kireçtaşını (<strong class="text-white">kalker</strong>) çözen karbondioksitli sıcak sular, fay hatları boyunca yüzeye çıkar.</p>
+                    <p class="text-[11.5px]">Yeryüzünde basıncın düşmesiyle sudaki <strong class="text-teal-300">CO₂ gazı</strong> havaya karışır; geriye kalan <strong class="text-white">kalsiyum karbonat (CaCO₃)</strong> yamaç boyunca beyaz basamaklar hâlinde çökelir.</p>
+                </div>
+            </div>
+
+            <!-- Tab 2: Kimya & Pamukkale -->
+            <div id="tab-content-chem" class="hidden p-3.5 text-xs leading-relaxed text-slate-300 space-y-2.5 max-h-[52vh] overflow-y-auto">
+                <!-- Chemical Reaction Box -->
+                <div class="p-3 rounded-xl bg-sky-500/15 border border-sky-400/40 text-center">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-1.5">Kimyasal Çökelme Tepkimesi</p>
+                    <p class="text-xs sm:text-[13px] font-extrabold text-white tracking-wide bg-slate-900/80 py-2 px-2 rounded-lg border border-slate-700">
+                        Ca(HCO₃)₂ → CaCO₃↓ + H₂O + CO₂↑
+                    </p>
+                    <p class="text-[10.5px] text-slate-300 mt-1.5">Kalsiyum bikarbonatlı su, CO₂ uçunca beyaz <strong class="text-white">kalsiyum karbonat (CaCO₃)</strong> olarak çökelir.</p>
+                </div>
+
+                <!-- Karstic Deposition Info -->
+                <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
+                    <p class="font-extrabold text-emerald-300 text-[11px] uppercase tracking-wide mb-1">Karstik Biriktirme Şekli</p>
+                    <p class="text-[11.5px]">Travertenler, sarkıt-dikit-sütun ile birlikte <strong class="text-white">karstik biriktirme şekilleri</strong> grubunda yer alır. İlk çökeldiğinde jel kıvamında olup zamanla güneş ve hava temasıyla sertleşip katılaşır.</p>
+                </div>
+
+                <!-- Pamukkale Example -->
+                <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30">
+                    <p class="font-extrabold text-amber-300 text-[11px] uppercase tracking-wide mb-1">Türkiye'den Örnek: Denizli Pamukkale</p>
+                    <p class="text-[11.5px]">Denizli'deki <strong class="text-white">Pamukkale Travertenleri</strong>, Büyük Menderes grabenindeki fay hatlarından çıkan ~35-36 °C sıcaklıktaki mineralli termal suların binlerce yıl boyunca oluşturduğu UNESCO Dünya Mirası harikasıdır.</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom 4-Stage Simulation Control Bar -->
+    <footer class="fixed bottom-3 left-0 right-0 z-20 px-2 sm:px-4 pointer-events-none">
+        <div class="max-w-4xl mx-auto pointer-events-auto">
+            <div class="hud-panel rounded-2xl p-2.5 sm:px-4 sm:py-3 flex flex-col gap-2">
+                <!-- Timeline Slider Row -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <div class="flex items-center justify-between sm:justify-start gap-2 min-w-[205px]">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Oluşum Süreci:</span>
+                        <span id="stage-pill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-500/25 text-sky-300 border border-sky-400/40">1. Çözünme</span>
+                    </div>
+                    <div class="flex-1 flex items-center gap-3">
+                        <input id="slider-time" type="range" min="0" max="100" step="0.2" value="0" class="w-full">
+                        <span id="val-time" class="text-xs font-extrabold text-cyan-300 w-10 text-right">0%</span>
+                    </div>
+                </div>
+
+                <!-- Playback & 4 Quick-Jump Stage Buttons -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-700/70">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <button id="btn-play" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow-lg shadow-cyan-500/25 transition">
+                            <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                            <span id="text-play">Oynat</span>
+                        </button>
+
+                        <button id="btn-reset" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition">
+                            Başa Sar
+                        </button>
+
+                        <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700">
+                            <button data-speed="0.5" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">0.5x</button>
+                            <button data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-cyan-500 text-slate-950 transition">1x</button>
+                            <button data-speed="2" class="speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">2x</button>
+                        </div>
+                    </div>
+
+                    <!-- 4 Stage Quick-Jump Buttons -->
+                    <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                        <button data-jump="12" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-500/25 text-sky-200 border border-sky-400/50 transition">1. Çözünme</button>
+                        <button data-jump="38" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-slate-300 hover:text-white border border-slate-700 transition">2. Yüzeye Çıkış</button>
+                        <button data-jump="64" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-slate-300 hover:text-white border border-slate-700 transition">3. CaCO₃ Çökelmesi</button>
+                        <button data-jump="96" class="stage-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/90 text-cyan-200 hover:text-white border border-cyan-500/40 transition">4. Teraslar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Error Fallback Toast -->
+    <div id="error-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden bg-rose-600 text-white px-5 py-3 rounded-xl shadow-xl text-sm font-semibold"></div>
+
+    <!-- Main 3D Three.js Application -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // =========================================================================
+        // 1. CONSTANTS & 4-STAGE CURRICULUM METADATA
+        // =========================================================================
+        const BLOCK_W = 13.0; // X: -6.5 .. +6.5
+        const BLOCK_D = 7.4;  // Z: -3.7 .. +3.7
+
+        const STAGE_META = [
+            {
+                pill: '1. Çözünme',
+                title: '1. Yer Altında Çözünme',
+                tag: '%0 - %25',
+                desc: 'Yer altına sızan ve derinlerde ısınan karbondioksitçe zengin sular, çatlaklı kireçtaşı (kalker) tabakasını kimyasal olarak çözer. Su, kalsiyum bikarbonat (Ca(HCO₃)₂) bakımından zenginleşerek fay hattı boyunca yükselmeye başlar.'
+            },
+            {
+                pill: '2. Yüzeye Çıkış',
+                title: '2. Yüzeye Çıkış ve Akış',
+                tag: '%25 - %50',
+                desc: 'Fay kaynağından yeryüzüne çıkan sıcak ve mineralli su, eğimli yamaç boyunca akmaya başlar. Atmosferle temas edip basıncı düşen sudaki CO₂ gazı kabarcıklar hâlinde havaya karışır ve hafif su buharı yükselir.'
+            },
+            {
+                pill: '3. CaCO₃ Çökelmesi',
+                title: '3. CaCO₃ Çökelmesi ve İlk Basamaklar',
+                tag: '%50 - %75',
+                desc: 'CO₂ gazını kaybeden sudaki kalsiyum karbonat (CaCO₃) çözünürlüğünü yitirerek yamaç üzerinde bembeyaz tortu hâlinde çökelir. Yamaçtaki küçük engebelerin kenarlarında ilk traverten seddeleri ve sığ havuzlar belirmeye başlar.'
+            },
+            {
+                pill: '4. Traverten Terasları',
+                title: '4. Traverten Terasları (Pamukkale Tipi)',
+                tag: '%75 - %100',
+                desc: 'Binlerce yıl süren kesintisiz çökelme ile beyaz kalsiyum karbonat katmanları kalınlaşıp sertleşir. Kavisli kenar seddeleri, sarkıt dokulu duvarlar ve ışık yansımalı berrak turkuaz havuzlardan oluşan Pamukkale tipi traverten terasları tamamlanır.'
+            }
+        ];
+
+        // Global State
+        let simT = 0.0;        // 0.0 .. 1.0
+        let isPlaying = false;
+        let simSpeed = 1.0;
+
+        let isXRay = false;
+        let showWater = true;
+        let showCO2 = true;
+        let showLabels = true;
+
+        // Three.js Scene Objects
+        let scene, camera, renderer, controls;
+        let xrayMaterials = [];
+        let faultChannelMesh, faultGlowLight;
+        let springPoolMesh;
+        let terraces = [];          // { group, rim, pool, curtain, spec, idx }
+        let labels = [];
+
+        // Particle Systems (InstancedMesh)
+        let faultWaterMesh, faultWaterData = [];
+        let slopeWaterMesh, slopeWaterData = [];
+        let steamMesh, steamData = [];
+        let co2Mesh, co2Data = [];
+
+        // Camera Presets
+        const CAM_PRESETS = {
+            general:     { pos: [9.4, 8.0, 12.6],  target: [0.4, 2.2, 0.0] },
+            underground: { pos: [-1.5, 2.8, 13.8], target: [-1.5, 2.3, 0.0] },
+            terraces:    { pos: [6.8, 4.8, 7.2],   target: [1.4, 2.3, 0.2] },
+            top:         { pos: [0.2, 16.5, 2.6],  target: [0.2, 1.8, 0.0] }
+        };
+        let camLerp = false;
+        const targetCamPos = new THREE.Vector3(...CAM_PRESETS.general.pos);
+        const targetLookAt = new THREE.Vector3(...CAM_PRESETS.general.target);
+
+        // =========================================================================
+        // 2. HELPERS & PROCEDURAL TEXTURES
+        // =========================================================================
+
+        function smoothstep(e0, e1, x) {
+            const v = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+            return v * v * (3 - 2 * v);
+        }
+
+        /**
+         * Returns the base slope height Y at any world X in [-6.5, +6.5].
+         * Left plateau (-6.5 .. -3.2): high at y = 4.65
+         * Sloping hillside (-3.2 .. +5.2): descends smoothly from 4.65 down to 1.25
+         * Lower plain (+5.2 .. +6.5): flat at y = 1.25
+         */
+        function getSlopeY(x) {
+            if (x <= -3.2) return 4.65;
+            if (x >= 5.2) return 1.25;
+            const u = (x - (-3.2)) / (5.2 - (-3.2));
+            return 4.65 - u * 3.40;
+        }
+
+        /**
+         * Procedural CanvasTexture for fractured gray-beige limestone (kalker).
+         */
+        function createLimestoneTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#b9b1a0';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const bands = [
+                { y: 0,   h: 64, col: '#c7bfb0' },
+                { y: 64,  h: 74, col: '#aba392' },
+                { y: 138, h: 60, col: '#bfb7a6' },
+                { y: 198, h: 80, col: '#9e9686' },
+                { y: 278, h: 72, col: '#b5ad9c' },
+                { y: 350, h: 76, col: '#a39b8a' },
+                { y: 426, h: 86, col: '#8f8778' }
+            ];
+
+            bands.forEach(b => {
+                ctx.fillStyle = b.col;
+                ctx.fillRect(0, b.y, 512, b.h);
+
+                ctx.strokeStyle = 'rgba(35, 32, 28, 0.38)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, b.y);
+                for (let x = 0; x <= 512; x += 32) {
+                    ctx.lineTo(x, b.y + Math.sin(x * 0.04 + b.y) * 2.5);
+                }
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(35, 32, 28, 0.25)';
+                ctx.lineWidth = 2;
+                const off = (b.y * 1.6) % 90;
+                for (let x = off; x < 512; x += 92) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, b.y);
+                    ctx.lineTo(x + Math.sin(x + b.y) * 5, b.y + b.h);
+                    ctx.stroke();
+                }
+            });
+
+            // Subtle grain
+            for (let i = 0; i < 2000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(25,22,18,0.09)';
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2.0, 1.0);
+            return tex;
+        }
+
+        /**
+         * Procedural CanvasTexture for fluted white travertine CaCO3 outer rim walls.
+         */
+        function createTravertineWallTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Vertical scalloped stalactite-like flutes
+            for (let x = 0; x < 256; x += 8) {
+                const grad = ctx.createLinearGradient(x, 0, x + 8, 0);
+                grad.addColorStop(0, '#e2e8f0');
+                grad.addColorStop(0.45, '#ffffff');
+                grad.addColorStop(1, '#cbd5e1');
+                ctx.fillStyle = grad;
+                ctx.fillRect(x, 0, 8, 256);
+            }
+            // Subtle horizontal mineral deposition ripples
+            for (let y = 0; y < 256; y += 18) {
+                ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                for (let x = 0; x <= 256; x += 16) {
+                    ctx.lineTo(x, y + Math.sin(x * 0.12 + y) * 3);
+                }
+                ctx.stroke();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2.5, 1.0);
+            return tex;
+        }
+
+        function createExtrudedShape(points2D, depth, material) {
+            const shape = new THREE.Shape();
+            shape.moveTo(points2D[0][0], points2D[0][1]);
+            for (let i = 1; i < points2D.length; i++) {
+                shape.lineTo(points2D[i][0], points2D[i][1]);
+            }
+            shape.closePath();
+
+            const geom = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+            geom.translate(0, 0, -depth / 2);
+            const mesh = new THREE.Mesh(geom, material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+
+        function createLowPolyTree(scale = 1, isBush = false) {
+            const g = new THREE.Group();
+            if (isBush) {
+                const b = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(0.24 * scale, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x4d7c3f, roughness: 0.9, flatShading: true })
+                );
+                b.scale.set(1.2, 0.72, 1.1);
+                b.position.y = 0.14 * scale;
+                b.castShadow = true;
+                g.add(b);
+                return g;
+            }
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.04 * scale, 0.07 * scale, 0.38 * scale, 5),
+                new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+            );
+            trunk.position.y = 0.19 * scale;
+            trunk.castShadow = true;
+            g.add(trunk);
+
+            const foliage = new THREE.Mesh(
+                new THREE.ConeGeometry(0.28 * scale, 0.78 * scale, 6),
+                new THREE.MeshStandardMaterial({ color: 0x2d6a31, roughness: 0.85, flatShading: true })
+            );
+            foliage.position.y = 0.65 * scale;
+            foliage.castShadow = true;
+            g.add(foliage);
+            return g;
+        }
+
+        // =========================================================================
+        // 3. BUILD 3D TRAVERTINE DIORAMA
+        // =========================================================================
+
+        function buildDiorama() {
+            const limestoneTex = createLimestoneTexture();
+            const travWallTex  = createTravertineWallTexture();
+
+            // Shared Geological Materials
+            const matBedrock = new THREE.MeshStandardMaterial({
+                color: 0x333a45,
+                roughness: 0.94,
+                flatShading: true
+            });
+            const matLimestone = new THREE.MeshStandardMaterial({
+                map: limestoneTex,
+                roughness: 0.88,
+                metalness: 0.04
+            });
+            const matSlopeSurface = new THREE.MeshStandardMaterial({
+                color: 0x6f7a49,
+                roughness: 0.90,
+                flatShading: true
+            });
+
+            // Register materials that become semi-transparent in X-Ray mode
+            xrayMaterials.push(matBedrock, matLimestone, matSlopeSurface);
+
+            // 1. Sleek Dark Pedestal Base
+            const pedestal = new THREE.Mesh(
+                new THREE.BoxGeometry(BLOCK_W + 0.45, 0.38, BLOCK_D + 0.45),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.72, metalness: 0.2 })
+            );
+            pedestal.position.y = -0.19;
+            pedestal.receiveShadow = true;
+            scene.add(pedestal);
+
+            // 2. Impermeable Dark Bedrock Layer (Bottom: y = 0 .. 0.95)
+            scene.add(createExtrudedShape([
+                [-6.5, 0], [6.5, 0], [6.5, 0.82], [-3.2, 1.05], [-6.5, 1.05]
+            ], BLOCK_D, matBedrock));
+
+            // 3. Fractured Gray-Beige Limestone (Kalker) Layer (Middle: y = 0.82 .. slope)
+            scene.add(createExtrudedShape([
+                [-6.5, 1.05], [-3.2, 1.05], [6.5, 0.82],
+                [6.5, 1.15], [5.2, 1.15], [-3.2, 4.52], [-6.5, 4.52]
+            ], BLOCK_D, matLimestone));
+
+            // 4. Thin Green-Brown Hillside Surface Soil/Vegetation Cap
+            scene.add(createExtrudedShape([
+                [-6.5, 4.52], [-3.2, 4.52], [5.2, 1.15], [6.5, 1.15],
+                [6.5, 1.28], [5.2, 1.28], [-3.2, 4.66], [-6.5, 4.66]
+            ], BLOCK_D, matSlopeSurface));
+
+            // 5. Inclined Fault Line & Hot Mineral Water Conduit (Fay Hattı / Sıcak Su Çıkış Kanalı)
+            // Runs from deep bedrock (-5.8, 0.25) diagonally up to the Hot Spring Pool (-3.65, 4.62)
+            // Visible both inside (via X-Ray) and right near the front cutaway face!
+            const faultPts = [
+                new THREE.Vector3(-5.95, 0.18, 0.0),
+                new THREE.Vector3(-5.15, 1.45, 0.05),
+                new THREE.Vector3(-4.45, 2.85, -0.04),
+                new THREE.Vector3(-3.85, 4.05, 0.0),
+                new THREE.Vector3(-3.65, 4.62, 0.0)
+            ];
+            const faultCurve = new THREE.CatmullRomCurve3(faultPts);
+            const faultMat = new THREE.MeshStandardMaterial({
+                color: 0x06b6d4,
+                emissive: 0x0891b2,
+                emissiveIntensity: 0.65,
+                roughness: 0.2,
+                transparent: true,
+                opacity: 0.88
+            });
+            faultChannelMesh = new THREE.Mesh(new THREE.TubeGeometry(faultCurve, 32, 0.24, 10, false), faultMat);
+            scene.add(faultChannelMesh);
+
+            // Front Cutaway Fault Line Seam (So students see the fault line even when X-Ray is OFF!)
+            const frontFaultPts = [
+                new THREE.Vector3(-5.95, 0.18, BLOCK_D / 2 + 0.03),
+                new THREE.Vector3(-5.15, 1.45, BLOCK_D / 2 + 0.03),
+                new THREE.Vector3(-4.45, 2.85, BLOCK_D / 2 + 0.03),
+                new THREE.Vector3(-3.85, 4.05, BLOCK_D / 2 + 0.03),
+                new THREE.Vector3(-3.65, 4.62, BLOCK_D / 2 + 0.03)
+            ];
+            const frontFaultCurve = new THREE.CatmullRomCurve3(frontFaultPts);
+            const frontFaultTube = new THREE.Mesh(
+                new THREE.TubeGeometry(frontFaultCurve, 28, 0.055, 8, false),
+                new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+            );
+            scene.add(frontFaultTube);
+
+            // Warm underwater glow inside the fault conduit
+            faultGlowLight = new THREE.PointLight(0x22d3ee, 1.5, 6.5);
+            faultGlowLight.position.set(-4.6, 2.4, 0.8);
+            scene.add(faultGlowLight);
+
+            // 6. Hot Spring / Fault Source Pool ("Sıcak Su / Fay Kaynağı") at Top of Slope
+            const springGroup = new THREE.Group();
+            springGroup.position.set(-3.65, 4.68, 0);
+
+            const springRim = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.05, 1.22, 0.22, 18),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65, flatShading: true })
+            );
+            springRim.castShadow = true;
+            springRim.receiveShadow = true;
+            springGroup.add(springRim);
+
+            springPoolMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.88, 0.88, 0.08, 18),
+                new THREE.MeshStandardMaterial({
+                    color: 0x06b6d4,
+                    emissive: 0x0284c7,
+                    emissiveIntensity: 0.45,
+                    roughness: 0.12,
+                    metalness: 0.18,
+                    transparent: true,
+                    opacity: 0.90
+                })
+            );
+            springPoolMesh.position.y = 0.09;
+            springGroup.add(springPoolMesh);
+            scene.add(springGroup);
+
+            // 7. Pamukkale-Style White Travertine Terraces & Turquoise Pools
+            buildTravertineTerraces(travWallTex);
+
+            // 8. Hillside Edge Trees & Bushes (away from travertine cascade zone)
+            const treeCoords = [
+                [-5.7, -2.5, 1.05, false], [-4.8, -2.9, 0.9, true], [-5.5, 2.4, 1.1, false],
+                [-4.4, 2.8, 0.85, true],   [-1.8, -3.0, 0.95, false], [0.8, -3.1, 0.9, true],
+                [3.4, -3.0, 0.95, false],  [5.7, -2.6, 1.0, false],  [5.6, 2.7, 0.9, true],
+                [2.8, 3.1, 0.85, true]
+            ];
+            treeCoords.forEach(([tx, tz, sc, isBush]) => {
+                const tr = createLowPolyTree(sc, isBush);
+                tr.position.set(tx, getSlopeY(tx) - 0.02, tz);
+                scene.add(tr);
+            });
+
+            // 9. Animated Particle Systems (Fault Water, Slope Runoff, Steam, CO2 Bubbles)
+            buildParticles(faultCurve);
+
+            // 10. 3D Floating HTML Labels
+            setupLabels();
+
+            // Initial State at t = 0
+            updateSimulation(0);
+        }
+
+        function buildTravertineTerraces(travWallTex) {
+            const matWhiteRim = new THREE.MeshStandardMaterial({
+                map: travWallTex,
+                color: 0xffffff,
+                roughness: 0.38,
+                metalness: 0.05
+            });
+            const matWhiteTop = new THREE.MeshStandardMaterial({
+                color: 0xf8fafc,
+                roughness: 0.42,
+                metalness: 0.04,
+                flatShading: true
+            });
+            const matPool = new THREE.MeshStandardMaterial({
+                color: 0x22d3ee,
+                emissive: 0x0891b2,
+                emissiveIntensity: 0.35,
+                roughness: 0.08,
+                metalness: 0.22,
+                transparent: true,
+                opacity: 0.86
+            });
+
+            // 10 Staggered, Overlapping Semicircular Pamukkale Terraces descending the slope
+            const terraceSpecs = [
+                { x: -2.65, z:  0.00, r: 1.25, h: 0.46, delay: 0.00 },
+                { x: -1.75, z: -0.95, r: 1.32, h: 0.50, delay: 0.06 },
+                { x: -1.65, z:  1.05, r: 1.28, h: 0.50, delay: 0.08 },
+                { x: -0.65, z:  0.05, r: 1.48, h: 0.56, delay: 0.14 },
+                { x:  0.45, z: -1.25, r: 1.42, h: 0.58, delay: 0.20 },
+                { x:  0.55, z:  1.25, r: 1.45, h: 0.58, delay: 0.22 },
+                { x:  1.65, z:  0.00, r: 1.62, h: 0.62, delay: 0.28 },
+                { x:  2.75, z: -1.15, r: 1.52, h: 0.62, delay: 0.34 },
+                { x:  2.85, z:  1.20, r: 1.56, h: 0.62, delay: 0.36 },
+                { x:  4.05, z:  0.05, r: 1.78, h: 0.66, delay: 0.42 }
+            ];
+
+            terraceSpecs.forEach((sp, idx) => {
+                const baseY = getSlopeY(sp.x);
+                const g = new THREE.Group();
+                g.position.set(sp.x, baseY, sp.z);
+
+                // Main scalloped white travertine basin pedestal (tapered cylinder with fluted texture)
+                const rim = new THREE.Mesh(
+                    new THREE.CylinderGeometry(sp.r, sp.r * 0.86, sp.h, 20),
+                    [matWhiteRim, matWhiteTop, matWhiteTop]
+                );
+                rim.position.y = sp.h * 0.5 - 0.12;
+                rim.castShadow = true;
+                rim.receiveShadow = true;
+                g.add(rim);
+
+                // Raised white lip / bund (kenar seddi) around pool edge
+                const lip = new THREE.Mesh(
+                    new THREE.TorusGeometry(sp.r * 0.94, 0.075, 8, 22),
+                    matWhiteTop
+                );
+                lip.rotation.x = Math.PI / 2;
+                lip.position.y = sp.h - 0.10;
+                lip.castShadow = true;
+                g.add(lip);
+
+                // Turquoise reflective water pool inside the basin
+                const pool = new THREE.Mesh(
+                    new THREE.CylinderGeometry(sp.r * 0.90, sp.r * 0.90, 0.06, 20),
+                    matPool
+                );
+                pool.position.y = sp.h - 0.11;
+                pool.receiveShadow = true;
+                g.add(pool);
+
+                // Small white CaCO3 stalactite-like rim formations hanging along the front-right outer lip
+                const curtainGroup = new THREE.Group();
+                for (let k = -3; k <= 3; k++) {
+                    const ang = k * 0.32; // Front/right arc facing downslope (+X)
+                    const cone = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.065, sp.h * (0.48 + (k % 2 === 0 ? 0.18 : 0.0)), 5),
+                        matWhiteTop
+                    );
+                    cone.rotation.x = Math.PI;
+                    cone.position.set(
+                        Math.cos(ang) * sp.r * 0.96,
+                        sp.h * 0.55 - 0.12,
+                        Math.sin(ang) * sp.r * 0.96
+                    );
+                    curtainGroup.add(cone);
+                }
+                g.add(curtainGroup);
+
+                scene.add(g);
+                terraces.push({ group: g, pool, curtain: curtainGroup, spec: sp, idx });
+            });
+        }
+
+        function buildParticles(faultCurve) {
+            // 1. Mineral-Rich Hot Water Particles Rising Inside Fault Conduit
+            const FAULT_P = 75;
+            const fpGeo = new THREE.SphereGeometry(0.065, 6, 6);
+            const fpMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.92 });
+            faultWaterMesh = new THREE.InstancedMesh(fpGeo, fpMat, FAULT_P);
+            for (let i = 0; i < FAULT_P; i++) {
+                faultWaterData.push({
+                    t: Math.random(),
+                    speed: 0.25 + Math.random() * 0.20,
+                    offZ: (Math.random() - 0.5) * 0.18,
+                    offX: (Math.random() - 0.5) * 0.14
+                });
+            }
+            faultWaterMesh.userData.curve = faultCurve;
+            scene.add(faultWaterMesh);
+
+            // 2. Flowing Water & Rim Cascades Descending the Slope
+            const SLOPE_P = 130;
+            const spGeo = new THREE.SphereGeometry(0.055, 6, 6);
+            const spMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 });
+            slopeWaterMesh = new THREE.InstancedMesh(spGeo, spMat, SLOPE_P);
+            for (let i = 0; i < SLOPE_P; i++) {
+                slopeWaterData.push({
+                    t: Math.random(),
+                    zSpread: (Math.random() - 0.5) * 2.8,
+                    speed: 0.22 + Math.random() * 0.18
+                });
+            }
+            scene.add(slopeWaterMesh);
+
+            // 3. Light Rising Steam Wisps from Hot Spring & Pools
+            const STEAM_P = 55;
+            const stGeo = new THREE.DodecahedronGeometry(0.14, 0);
+            const stMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.24 });
+            steamMesh = new THREE.InstancedMesh(stGeo, stMat, STEAM_P);
+            for (let i = 0; i < STEAM_P; i++) {
+                steamData.push({
+                    x: -3.8 + Math.random() * 6.5,
+                    z: (Math.random() - 0.5) * 2.4,
+                    t: Math.random(),
+                    speed: 0.22 + Math.random() * 0.18
+                });
+            }
+            scene.add(steamMesh);
+
+            // 4. Rising CO2 Gas Bubbles Escaping into the Air
+            const CO2_P = 90;
+            const co2Geo = new THREE.SphereGeometry(0.048, 6, 6);
+            const co2Mat = new THREE.MeshBasicMaterial({ color: 0x99f6e4, transparent: true, opacity: 0.85 });
+            co2Mesh = new THREE.InstancedMesh(co2Geo, co2Mat, CO2_P);
+            for (let i = 0; i < CO2_P; i++) {
+                co2Data.push({
+                    x: -3.6 + Math.random() * 7.5,
+                    z: (Math.random() - 0.5) * 2.6,
+                    t: Math.random(),
+                    speed: 0.35 + Math.random() * 0.30,
+                    wobble: Math.random() * Math.PI * 2
+                });
+            }
+            scene.add(co2Mesh);
+        }
+
+        // =========================================================================
+        // 4. CONTINUOUS 4-STAGE SIMULATION UPDATE
+        // =========================================================================
+
+        function updateSimulation(t) {
+            // 1. Hot Spring Pool Fills as Water Reaches Surface (t = 0.18 .. 0.35)
+            const springFill = smoothstep(0.15, 0.34, t);
+            springPoolMesh.visible = springFill > 0.02;
+            springPoolMesh.scale.set(0.3 + springFill * 0.7, 1, 0.3 + springFill * 0.7);
+
+            // 2. Travertine Terraces Grow & Thicken (t = 0.44 .. 1.0)
+            const growthMaster = smoothstep(0.42, 0.98, t);
+            terraces.forEach(item => {
+                const sp = item.spec;
+                const localT = smoothstep(sp.delay * 0.65, 0.45 + sp.delay * 0.55, growthMaster);
+
+                if (localT <= 0.01) {
+                    item.group.visible = false;
+                } else {
+                    item.group.visible = true;
+                    const sxz = 0.22 + localT * 0.78;
+                    const sy  = 0.12 + localT * 0.88;
+                    item.group.scale.set(sxz, sy, sxz);
+                    item.pool.visible = localT > 0.22;
+                    item.curtain.visible = localT > 0.55;
+                }
+            });
+
+            // 3. Dynamic Label Visibility
+            for (const lbl of labels) {
+                if (lbl.id === 'co2')     lbl.hiddenBySim = t < 0.26 || !showCO2;
+                if (lbl.id === 'caco3')   lbl.hiddenBySim = t < 0.48;
+                if (lbl.id === 'terrace') lbl.hiddenBySim = t < 0.62;
+            }
+
+            // 4. Update HUD Metrics & Dynamic Stage Info
+            updateHUD(t);
+        }
+
+        // =========================================================================
+        // 5. 3D FLOATING LABELS & HUD UPDATES
+        // =========================================================================
+
+        function addLabel(id, text, colorHex, worldPos) {
+            const el = document.createElement('div');
+            el.className = 'label-3d';
+            el.innerHTML = `<span class="label-dot" style="background:${colorHex}"></span><span>${text}</span>`;
+            el.style.display = showLabels ? 'flex' : 'none';
+            document.getElementById('labels-layer').appendChild(el);
+            labels.push({ id, element: el, pos: worldPos.clone(), hiddenBySim: false });
+        }
+
+        function setupLabels() {
+            addLabel('fault',     'Fay Hattı ve Sıcak Su Kaynağı',            '#22d3ee', new THREE.Vector3(-3.8, 5.25, 0.0));
+            addLabel('limestone', 'Çatlaklı Kireçtaşı (Kalker)',              '#d6cbb8', new THREE.Vector3(-1.4, 2.35, BLOCK_D / 2 + 0.15));
+            addLabel('co2',       'CO₂ Gazı Çıkışı',                          '#5eead4', new THREE.Vector3(-2.1, 5.15, 0.2));
+            addLabel('caco3',     'CaCO₃ Çökelmesi',                          '#f8fafc', new THREE.Vector3(0.4, 3.65, 1.3));
+            addLabel('terrace',   'Traverten Basamakları ve Turkuaz Havuzlar','#38bdf8', new THREE.Vector3(2.9, 2.95, 0.1));
+        }
+
+        function updateLabelsProjection() {
+            if (!showLabels) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const v = new THREE.Vector3();
+
+            for (const lbl of labels) {
+                if (lbl.hiddenBySim) {
+                    lbl.element.style.opacity = '0';
+                    continue;
+                }
+                v.copy(lbl.pos).project(camera);
+                if (v.z > 1) {
+                    lbl.element.style.opacity = '0';
+                } else {
+                    lbl.element.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+                    lbl.element.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+                    lbl.element.style.opacity = '1';
+                }
+            }
+        }
+
+        function updateHUD(t) {
+            let sIdx = 0;
+            if (t >= 0.75) sIdx = 3;
+            else if (t >= 0.50) sIdx = 2;
+            else if (t >= 0.25) sIdx = 1;
+
+            const meta = STAGE_META[sIdx];
+            document.getElementById('summary-stage-title').textContent = meta.title;
+            document.getElementById('summary-stage-tag').textContent = meta.tag;
+            document.getElementById('summary-stage-desc').textContent = meta.desc;
+
+            // Bottom stage pill
+            const pill = document.getElementById('stage-pill');
+            pill.textContent = meta.pill;
+
+            // Dynamic Measurements
+            const tempC = (36.5 - t * 3.0).toFixed(1); // ~36.5 °C at source cooling slightly as it spreads
+            const co2Pct = Math.round(5 + smoothstep(0.20, 0.72, t) * 87);
+            const thickCm = Math.round(smoothstep(0.45, 1.0, t) * 185);
+            const caco3Pct = Math.round(4 + smoothstep(0.40, 0.92, t) * 92);
+
+            document.getElementById('metric-temp').textContent = `${tempC} °C`;
+            document.getElementById('metric-thick').textContent = `${thickCm} cm`;
+            document.getElementById('metric-co2').textContent = `%${co2Pct}`;
+            document.getElementById('bar-co2').style.width = `${co2Pct}%`;
+
+            document.getElementById('bar-caco3').style.width = `${caco3Pct}%`;
+            document.getElementById('metric-caco3').textContent =
+                caco3Pct < 20 ? 'Çok Düşük' : caco3Pct < 55 ? 'Orta' : 'Yüksek';
+
+            // Sync timeline slider
+            document.getElementById('slider-time').value = (t * 100).toFixed(1);
+            document.getElementById('val-time').textContent = `${Math.round(t * 100)}%`;
+        }
+
+        // =========================================================================
+        // 6. ANIMATION LOOP (PLAYBACK & PARTICLE EFFECTS)
+        // =========================================================================
+
+        const dummy = new THREE.Object3D();
+        const tmpVec = new THREE.Vector3();
+
+        function animateEffects(dt, elapsed) {
+            if (isPlaying) {
+                simT += dt * 0.075 * simSpeed;
+                if (simT >= 1.0) {
+                    simT = 1.0;
+                    isPlaying = false;
+                    syncPlayUI();
+                }
+                updateSimulation(simT);
+            }
+
+            // 1. Mineral Water Rising in Fault Conduit (Always active when showWater is ON)
+            faultWaterMesh.visible = showWater;
+            if (showWater) {
+                const curve = faultWaterMesh.userData.curve;
+                for (let i = 0; i < faultWaterData.length; i++) {
+                    const p = faultWaterData[i];
+                    p.t += p.speed * dt * simSpeed;
+                    if (p.t > 1.0) p.t -= 1.0;
+                    curve.getPointAt(p.t, tmpVec);
+                    dummy.position.set(tmpVec.x + p.offX, tmpVec.y, tmpVec.z + p.offZ);
+                    dummy.scale.setScalar(0.85 + Math.sin(p.t * Math.PI) * 0.35);
+                    dummy.updateMatrix();
+                    faultWaterMesh.setMatrixAt(i, dummy.matrix);
+                }
+                faultWaterMesh.instanceMatrix.needsUpdate = true;
+            }
+
+            // 2. Flowing Water & Cascades Down the Slope (Active from Stage 2 onward: t >= 0.22)
+            const activeFlow = showWater && simT >= 0.22;
+            slopeWaterMesh.visible = activeFlow;
+            if (activeFlow) {
+                for (let i = 0; i < slopeWaterData.length; i++) {
+                    const p = slopeWaterData[i];
+                    p.t += p.speed * dt * simSpeed;
+                    if (p.t > 1.0) p.t -= 1.0;
+                    const x = -3.4 + p.t * 8.4;
+                    const z = p.zSpread * (0.25 + p.t * 0.85);
+                    // Slight step bounce when terraces are formed
+                    const stepBoost = simT > 0.5 ? 0.32 + Math.abs(Math.sin(p.t * Math.PI * 7)) * 0.14 : 0.08;
+                    const y = getSlopeY(x) + stepBoost;
+                    dummy.position.set(x, y, z);
+                    dummy.scale.set(1.4, 0.6, 0.9);
+                    dummy.updateMatrix();
+                    slopeWaterMesh.setMatrixAt(i, dummy.matrix);
+                }
+                slopeWaterMesh.instanceMatrix.needsUpdate = true;
+            }
+
+            // 3. Light Rising Steam Wisps (Active from Stage 2 onward)
+            const activeSteam = showWater && simT >= 0.24;
+            steamMesh.visible = activeSteam;
+            if (activeSteam) {
+                for (let i = 0; i < steamData.length; i++) {
+                    const s = steamData[i];
+                    s.t += s.speed * dt * simSpeed;
+                    if (s.t > 1.0) s.t -= 1.0;
+                    const baseY = getSlopeY(s.x) + 0.35;
+                    const y = baseY + s.t * 1.45;
+                    const sc = Math.sin(s.t * Math.PI) * 1.35;
+                    dummy.position.set(s.x + Math.sin(elapsed + i) * 0.14, y, s.z);
+                    dummy.scale.setScalar(Math.max(0.01, sc));
+                    dummy.updateMatrix();
+                    steamMesh.setMatrixAt(i, dummy.matrix);
+                }
+                steamMesh.instanceMatrix.needsUpdate = true;
+            }
+
+            // 4. Rising CO2 Gas Bubbles (Active from Stage 2 onward when showCO2 is ON)
+            const activeCO2 = showCO2 && simT >= 0.24;
+            co2Mesh.visible = activeCO2;
+            if (activeCO2) {
+                for (let i = 0; i < co2Data.length; i++) {
+                    const b = co2Data[i];
+                    b.t += b.speed * dt * simSpeed;
+                    if (b.t > 1.0) b.t -= 1.0;
+                    const baseY = getSlopeY(b.x) + (simT > 0.5 ? 0.42 : 0.12);
+                    const y = baseY + b.t * 1.55;
+                    const sc = Math.sin(b.t * Math.PI) * 1.1;
+                    dummy.position.set(
+                        b.x + Math.sin(elapsed * 2.5 + b.wobble) * 0.10,
+                        y,
+                        b.z + Math.cos(elapsed * 2.2 + b.wobble) * 0.10
+                    );
+                    dummy.scale.setScalar(Math.max(0.01, sc));
+                    dummy.updateMatrix();
+                    co2Mesh.setMatrixAt(i, dummy.matrix);
+                }
+                co2Mesh.instanceMatrix.needsUpdate = true;
+            }
+        }
+
+        // =========================================================================
+        // 7. UI CONTROLS & INITIALIZATION
+        // =========================================================================
+
+        function syncPlayUI() {
+            document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
+            document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
+            document.getElementById('text-play').textContent = isPlaying ? 'Duraklat' : 'Oynat';
+        }
+
+        function setToggleStyle(btn, active, activeClasses, pillActiveClasses) {
+            const pill = btn.querySelector('.status-pill');
+            if (active) {
+                btn.className = `w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition text-left ${activeClasses}`;
+                pill.textContent = 'Açık';
+                pill.className = `status-pill text-[10px] px-1.5 py-0.5 rounded ml-1 ${pillActiveClasses}`;
+            } else {
+                btn.className = 'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700/80 transition text-left';
+                pill.textContent = 'Kapalı';
+                pill.className = 'status-pill text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 ml-1';
+            }
+        }
+
+        function applyXRay(enabled) {
+            xrayMaterials.forEach(m => {
+                m.transparent = enabled;
+                m.opacity = enabled ? 0.28 : 1.0;
+                m.depthWrite = !enabled;
+                m.needsUpdate = true;
+            });
+            faultGlowLight.intensity = enabled ? 3.0 : 1.5;
+        }
+
+        function setupUI() {
+            // Play / Pause
+            document.getElementById('btn-play').addEventListener('click', () => {
+                if (!isPlaying && simT >= 0.99) simT = 0;
+                isPlaying = !isPlaying;
+                syncPlayUI();
+            });
+
+            // Reset
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                isPlaying = false;
+                simT = 0;
+                syncPlayUI();
+                updateSimulation(0);
+            });
+
+            // Speed buttons
+            const speedBtns = document.querySelectorAll('.speed-btn');
+            speedBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    simSpeed = parseFloat(btn.dataset.speed);
+                    speedBtns.forEach(b => {
+                        b.className = 'speed-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+                    });
+                    btn.className = 'speed-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-cyan-500 text-slate-950 transition';
+                });
+            });
+
+            // Timeline Slider
+            document.getElementById('slider-time').addEventListener('input', (e) => {
+                isPlaying = false;
+                syncPlayUI();
+                simT = parseFloat(e.target.value) / 100;
+                updateSimulation(simT);
+            });
+
+            // 4 Quick-Jump Stage Buttons
+            document.querySelectorAll('.stage-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    isPlaying = false;
+                    syncPlayUI();
+                    simT = parseFloat(btn.dataset.jump) / 100;
+                    updateSimulation(simT);
+                });
+            });
+
+            // Camera Presets
+            const camBtns = document.querySelectorAll('.cam-btn');
+            camBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const preset = CAM_PRESETS[btn.dataset.cam];
+                    if (!preset) return;
+                    targetCamPos.set(...preset.pos);
+                    targetLookAt.set(...preset.target);
+                    camLerp = true;
+
+                    // If user clicks "Teras Yakın Çekim" while at 0%, advance to Stage 4 so terraces are visible
+                    if (btn.dataset.cam === 'terraces' && simT < 0.72) {
+                        isPlaying = false;
+                        syncPlayUI();
+                        simT = 0.92;
+                        updateSimulation(simT);
+                    }
+
+                    camBtns.forEach(b => {
+                        b.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition whitespace-nowrap';
+                    });
+                    btn.className = 'cam-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950 shadow-sm transition whitespace-nowrap';
+                });
+            });
+
+            // Left Panel Layer Toggles
+            const btnXray = document.getElementById('toggle-xray');
+            btnXray.addEventListener('click', () => {
+                isXRay = !isXRay;
+                applyXRay(isXRay);
+                setToggleStyle(btnXray, isXRay, 'bg-purple-500/25 text-purple-200 border border-purple-400/50 hover:bg-purple-500/35', 'bg-purple-400 text-slate-950');
+            });
+
+            const btnWater = document.getElementById('toggle-water');
+            btnWater.addEventListener('click', () => {
+                showWater = !showWater;
+                setToggleStyle(btnWater, showWater, 'bg-sky-500/20 text-sky-300 border border-sky-400/50 hover:bg-sky-500/30', 'bg-sky-400 text-slate-950');
+            });
+
+            const btnCO2 = document.getElementById('toggle-co2');
+            btnCO2.addEventListener('click', () => {
+                showCO2 = !showCO2;
+                updateSimulation(simT);
+                setToggleStyle(btnCO2, showCO2, 'bg-teal-500/20 text-teal-200 border border-teal-400/50 hover:bg-teal-500/30', 'bg-teal-400 text-slate-950');
+            });
+
+            const btnLabels = document.getElementById('toggle-labels');
+            btnLabels.addEventListener('click', () => {
+                showLabels = !showLabels;
+                labels.forEach(l => l.element.style.display = showLabels ? 'flex' : 'none');
+                setToggleStyle(btnLabels, showLabels, 'bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30', 'bg-amber-400 text-slate-950');
+            });
+
+            // Right Panel Tabs
+            const tabBtnSum  = document.getElementById('tab-btn-summary');
+            const tabBtnChem = document.getElementById('tab-btn-chem');
+            const tabSum     = document.getElementById('tab-content-summary');
+            const tabChem    = document.getElementById('tab-content-chem');
+
+            tabBtnSum.addEventListener('click', () => {
+                tabSum.classList.remove('hidden');
+                tabChem.classList.add('hidden');
+                tabBtnSum.className = 'py-1.5 rounded-xl text-xs font-extrabold bg-cyan-500 text-slate-950 shadow-sm transition';
+                tabBtnChem.className = 'py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition';
+            });
+
+            tabBtnChem.addEventListener('click', () => {
+                tabChem.classList.remove('hidden');
+                tabSum.classList.add('hidden');
+                tabBtnChem.className = 'py-1.5 rounded-xl text-xs font-extrabold bg-cyan-500 text-slate-950 shadow-sm transition';
+                tabBtnSum.className = 'py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition';
+            });
+
+            // Collapsible Left & Right Panels
+            const leftPanel = document.getElementById('left-panel');
+            const leftBody  = document.getElementById('left-body');
+            const leftChev  = document.getElementById('left-chevron');
+            let leftCollapsed = false;
+
+            document.getElementById('left-header').addEventListener('click', () => {
+                if (window.innerWidth < 768) leftPanel.classList.add('hidden');
+                else {
+                    leftCollapsed = !leftCollapsed;
+                    leftBody.classList.toggle('hidden', leftCollapsed);
+                    leftChev.style.transform = leftCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+            document.getElementById('btn-left-mobile').addEventListener('click', () => {
+                leftPanel.classList.toggle('hidden');
+                leftBody.classList.remove('hidden');
+            });
+
+            const infoPanel = document.getElementById('info-panel');
+            const infoBody  = document.getElementById('info-body');
+            const infoChev  = document.getElementById('info-chevron');
+            let infoCollapsed = false;
+
+            document.getElementById('info-header').addEventListener('click', () => {
+                if (window.innerWidth < 1024) infoPanel.classList.add('hidden');
+                else {
+                    infoCollapsed = !infoCollapsed;
+                    infoBody.classList.toggle('hidden', infoCollapsed);
+                    infoChev.style.transform = infoCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+            document.getElementById('btn-info-mobile').addEventListener('click', () => {
+                infoPanel.classList.toggle('hidden');
+                infoBody.classList.remove('hidden');
+            });
+        }
+
+        function init() {
+            try {
+                const container = document.getElementById('canvas-container');
+
+                scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x0f172a, 0.011);
+
+                camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 140);
+                camera.position.set(...CAM_PRESETS.general.pos);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.15;
+                container.appendChild(renderer.domElement);
+
+                controls = new OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.06;
+                controls.maxPolarAngle = Math.PI / 2 - 0.03;
+                controls.minDistance = 4.5;
+                controls.maxDistance = 28;
+                controls.target.set(...CAM_PRESETS.general.target);
+                controls.addEventListener('start', () => { camLerp = false; });
+
+                // Bright Daylight Studio Lighting so white travertines & turquoise pools gleam
+                const hemi = new THREE.HemisphereLight(0xf0f9ff, 0x334155, 1.0);
+                hemi.position.set(0, 22, 0);
+                scene.add(hemi);
+
+                const sun = new THREE.DirectionalLight(0xfffbeb, 1.55);
+                sun.position.set(11, 18, 12);
+                sun.castShadow = true;
+                sun.shadow.mapSize.width = 2048;
+                sun.shadow.mapSize.height = 2048;
+                sun.shadow.camera.left = -10;
+                sun.shadow.camera.right = 10;
+                sun.shadow.camera.top = 10;
+                sun.shadow.camera.bottom = -10;
+                sun.shadow.bias = -0.0005;
+                scene.add(sun);
+
+                const rim = new THREE.DirectionalLight(0x38bdf8, 0.55);
+                rim.position.set(-10, 8, -10);
+                scene.add(rim);
+
+                // Ground Shadow Plane
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(70, 70),
+                    new THREE.ShadowMaterial({ opacity: 0.25 })
+                );
+                floor.rotation.x = -Math.PI / 2;
+                floor.position.y = -0.39;
+                floor.receiveShadow = true;
+                scene.add(floor);
+
+                buildDiorama();
+                setupUI();
+
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                let lastTime = performance.now();
+                let elapsed = 0;
+
+                function animate(now) {
+                    requestAnimationFrame(animate);
+                    const dt = Math.min(0.05, (now - lastTime) / 1000);
+                    lastTime = now;
+                    elapsed += dt;
+
+                    if (camLerp) {
+                        camera.position.lerp(targetCamPos, 0.08);
+                        controls.target.lerp(targetLookAt, 0.08);
+                        if (camera.position.distanceTo(targetCamPos) < 0.05) camLerp = false;
+                    }
+
+                    controls.update();
+                    animateEffects(dt, elapsed);
+                    renderer.render(scene, camera);
+                    updateLabelsProjection();
+                }
+
+                requestAnimationFrame(animate);
+            } catch (err) {
+                console.error('3B Sahne Hatası:', err);
+                const box = document.getElementById('error-box');
+                box.textContent = '3B sahne başlatılırken bir hata oluştu. Lütfen tarayıcınızın WebGL desteklediğinden emin olun.';
+                box.classList.remove('hidden');
+            }
+        }
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

@@ -1,0 +1,2015 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Erozyon ve Kütle Hareketleri - 3B İnteraktif Coğrafya Modeli</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Three.js Import Map (CDN) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at 50% 30%, #eaf3fb 0%, #cddff0 60%, #b4cce3 100%);
+            user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            outline: none;
+        }
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow: 0 8px 30px rgba(15, 23, 42, 0.12);
+        }
+        .glass-dark {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+        }
+        /* 3D Floating Labels */
+        #labels-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+        .label-3d {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            background: rgba(15, 23, 42, 0.88);
+            color: #ffffff;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            transition: opacity 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .label-3d::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -5px;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid rgba(15, 23, 42, 0.88);
+        }
+        .label-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        /* Custom Scrollbar for mode bar on mobile */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Custom Range Input */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #0284c7;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(2, 132, 199, 0.45);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #0284c7;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(2, 132, 199, 0.45);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D Floating Annotations Layer -->
+    <div id="labels-layer"></div>
+
+    <!-- Top Navigation Bar (Title + 6 Mode Selector) -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2 pointer-events-auto">
+            <div class="glass-panel rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+                <!-- Brand / Title -->
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-md flex-shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M3 21h18"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">Erozyon ve Kütle Hareketleri</h1>
+                            <p class="text-[11px] sm:text-xs font-medium text-slate-500">10. Sınıf Coğrafya • 3B İnteraktif Model</p>
+                        </div>
+                    </div>
+                    <!-- Mobile Info Toggle Button -->
+                    <button id="btn-toggle-info-mobile" class="lg:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold text-xs border border-sky-200 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span>Konu Özeti</span>
+                    </button>
+                </div>
+
+                <!-- 6 Mode Selector Pills -->
+                <nav id="mode-selector" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+                    <!-- Buttons injected by JS -->
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Left Floating Panel: Erozyon Sliders (Visible only in Mode 1) -->
+    <aside id="erosion-controls" class="fixed left-3 top-36 sm:top-28 lg:top-24 z-20 w-60 sm:w-64 glass-panel rounded-2xl p-3.5 transition-all duration-300">
+        <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                Deney Parametreleri
+            </h2>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Canlı</span>
+        </div>
+
+        <!-- Rain Intensity Slider -->
+        <div class="mb-3">
+            <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="slider-rain" class="text-slate-700">Yağış Şiddeti</label>
+                <span id="val-rain" class="text-sky-700 font-bold">%70</span>
+            </div>
+            <input id="slider-rain" type="range" min="15" max="100" value="70" class="w-full">
+        </div>
+
+        <!-- Slope Angle Slider -->
+        <div class="mb-2">
+            <div class="flex justify-between text-xs font-semibold mb-1">
+                <label for="slider-slope" class="text-slate-700">Eğim Açısı</label>
+                <span id="val-slope" class="text-amber-700 font-bold">32°</span>
+            </div>
+            <input id="slider-slope" type="range" min="18" max="48" value="32" class="w-full">
+        </div>
+
+        <!-- Mini Soil Loss Meter -->
+        <div class="mt-3 pt-2.5 border-t border-slate-200/80">
+            <div class="flex justify-between items-center text-[11px] font-semibold mb-1">
+                <span class="text-slate-600">Çıplak Yamaç Toprak Kaybı</span>
+                <span id="soil-loss-pct" class="text-rose-600 font-bold">%0</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div id="soil-loss-bar" class="h-full bg-gradient-to-r from-amber-500 to-rose-600 transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between items-center text-[11px] font-semibold mt-2 mb-1">
+                <span class="text-slate-600">Bitkili Yamaç Toprak Kaybı</span>
+                <span id="veg-loss-pct" class="text-emerald-600 font-bold">%0</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div id="veg-loss-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Right Collapsible Educational Info Card ("Konu Özeti") -->
+    <aside id="info-panel" class="fixed right-3 top-36 sm:top-28 lg:top-24 z-20 w-[calc(100%-24px)] max-w-xs sm:max-w-sm glass-panel rounded-2xl overflow-hidden transition-all duration-300 hidden lg:block">
+        <div class="px-4 py-3 bg-gradient-to-r from-slate-800 to-slate-700 text-white flex items-center justify-between cursor-pointer" id="info-header">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                <span class="text-xs font-bold uppercase tracking-wider">Konu Özeti</span>
+            </div>
+            <button id="btn-collapse-info" class="p-1 rounded-lg hover:bg-white/10 transition" title="Daralt / Genişlet">
+                <svg id="info-chevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                </svg>
+            </button>
+        </div>
+        <div id="info-body" class="p-4 text-xs sm:text-[13px] leading-relaxed text-slate-700 space-y-2.5 max-h-[55vh] overflow-y-auto">
+            <div class="flex items-center gap-2">
+                <span id="info-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Aşınma ve Taşınma</span>
+            </div>
+            <h3 id="info-title" class="text-base font-extrabold text-slate-900">Erozyon (Toprak Aşınması)</h3>
+            <p id="info-desc" class="text-slate-600"></p>
+            <div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80">
+                <p class="font-bold text-amber-900 text-[11px] uppercase tracking-wide mb-1">Nedenleri ve Mekanizma</p>
+                <p id="info-mechanism" class="text-amber-950/90 text-xs"></p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-sky-50/90 border border-sky-200/80">
+                <p class="font-bold text-sky-900 text-[11px] uppercase tracking-wide mb-1">Önemli Fark / Ders Notu</p>
+                <p id="info-note" class="text-sky-950/90 text-xs"></p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom Interactive Control Bar -->
+    <footer class="fixed bottom-3 left-0 right-0 z-20 px-2 sm:px-4 pointer-events-none">
+        <div class="max-w-4xl mx-auto flex flex-col items-center gap-2 pointer-events-auto">
+            <!-- Subtle Camera Hint -->
+            <div class="hidden sm:flex items-center gap-3 px-3 py-1 rounded-full glass-dark text-white/90 text-[11px] font-medium">
+                <span>🖱️ Döndür: Sol Tık + Sürükle</span>
+                <span class="opacity-40">•</span>
+                <span>🔍 Yakınlaştır: Tekerlek</span>
+                <span class="opacity-40">•</span>
+                <span>✋ Kaydır: Sağ Tık</span>
+            </div>
+
+            <!-- Main Control Dock -->
+            <div class="glass-panel rounded-2xl p-2 sm:px-3 sm:py-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
+                <!-- Play / Pause -->
+                <button id="btn-play" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition">
+                    <svg id="icon-play" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                    <span id="text-play">Duraklat</span>
+                </button>
+
+                <!-- Reset Simulation -->
+                <button id="btn-reset" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-semibold text-xs sm:text-sm border border-slate-200 transition" title="Simülasyonu Başa Al">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    <span>Sıfırla</span>
+                </button>
+
+                <!-- Speed Control -->
+                <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
+                    <button data-speed="0.5" class="speed-btn px-2 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">0.5x</button>
+                    <button data-speed="1" class="speed-btn px-2 py-1.5 rounded-lg text-xs font-bold bg-white text-sky-700 shadow-sm transition">1x</button>
+                    <button data-speed="2" class="speed-btn px-2 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">2x</button>
+                </div>
+
+                <!-- 3D Labels Toggle -->
+                <button id="btn-labels" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-semibold text-xs sm:text-sm border border-sky-200 transition" title="3B Etiketleri Göster / Gizle">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+                    </svg>
+                    <span class="hidden sm:inline">Etiketler:</span>
+                    <span id="text-labels">Açık</span>
+                </button>
+
+                <!-- Camera Reset -->
+                <button id="btn-camera" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-semibold text-xs sm:text-sm border border-slate-200 transition" title="Kamerayı Varsayılan Açıya Döndür">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                    </svg>
+                    <span class="hidden md:inline">Kamerayı Sıfırla</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Error Fallback Toast (No alert()) -->
+    <div id="error-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden bg-rose-600 text-white px-5 py-3 rounded-xl shadow-xl text-sm font-semibold"></div>
+
+    <!-- Main 3D Application Script -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // =========================================================================
+        // 1. EDUCATIONAL METADATA (10th Grade Turkish Geography Curriculum)
+        // =========================================================================
+        const MODES = [
+            {
+                id: 'erozyon',
+                shortTitle: '1. Erozyon',
+                title: 'Erozyon (Bitkili ve Bitkisiz Yamaç)',
+                badge: 'Aşınma ve Taşınma',
+                badgeColor: 'bg-emerald-100 text-emerald-800',
+                desc: 'Ana kaya üzerinde oluşmuş verimli üst toprağın su, rüzgâr gibi dış etkenlerle yavaş yavaş aşındırılıp taşınması olayıdır. Sol yamaçtaki bitki kökleri toprağı tutarken, sağdaki çıplak yamaçta yağışla birlikte toprak hızla taşınır.',
+                mechanism: 'Yağmur damlaları bitkisiz toprağı parçalar; yüzey akışına geçen su, toprak parçacıklarını yamaç aşağı sürükleyerek tabanda çamurlu bir birikinti oluşturur. Eğim ve yağış şiddeti arttıkça erozyon hızlanır.',
+                note: 'Erozyon yavaş ve sürekli bir yüzey aşınmasıdır; ağaçlandırma ile büyük ölçüde önlenebilir. Heyelandan farkı, büyük bir kütlenin değil, ince toprak taneciklerinin taşınmasıdır.',
+                camPos: [0, 8.2, 13.8],
+                camTarget: [0, 1.3, 0]
+            },
+            {
+                id: 'surunme',
+                shortTitle: '2. Sürünme',
+                title: 'Sürünme (Toprak Sürünmesi)',
+                badge: 'Kütle Hareketi • Yavaş',
+                badgeColor: 'bg-amber-100 text-amber-800',
+                desc: 'Eğimli yamaçlarda üst toprak tabakasının yer çekimi etkisiyle çok yavaş (yılda birkaç milimetre veya santimetre) olarak yamaç aşağı hareket etmesidir.',
+                mechanism: 'Toprağın donup çözülmesi, ıslanıp kuruması gibi süreçler tanecikleri gevşetir. Üst katman alt katmandan daha hızlı hareket ettiği için ağaç gövdeleri, çitler ve direkler zamanla eğim yönüne doğru eğilir.',
+                note: 'Gözle anlık fark edilmese de uzun vadede eğilmiş ağaçlar, yamulmuş elektrik direkleri ve çatlamış istinat duvarları toprak sürünmesinin en belirgin kanıtlarıdır.',
+                camPos: [9.5, 6.8, 10.5],
+                camTarget: [0, 1.4, 0]
+            },
+            {
+                id: 'duzlemsel',
+                shortTitle: '3. Düzlemsel Kayma',
+                title: 'Düzlemsel Kayma (Heyelan)',
+                badge: 'Kütle Hareketi • Hızlı',
+                badgeColor: 'bg-orange-100 text-orange-800',
+                desc: 'Eğimli yamaçlarda tabakaların eğim yönüne paralel uzandığı alanlarda, büyük bir toprak veya kaya kütlesinin düz bir kayma yüzeyi boyunca blok hâlinde aşağı kaymasıdır.',
+                mechanism: 'Yağışlarla suya doygun hâle gelen killi tabaka kayganlaşır. Üstteki blok, yer çekimine yenik düşerek eğimli düzlem boyunca tek parça hâlinde aşağı doğru sürüklenir.',
+                note: 'Tabakaların yamaç eğimine paralel uzanması, killi arazi yapısı ve aşırı yağış (Karadeniz Bölgesi gibi) düzlemsel kaymaları tetikler.',
+                camPos: [10.2, 6.8, 10.2],
+                camTarget: [0, 1.4, 0]
+            },
+            {
+                id: 'kavisli',
+                shortTitle: '4. Kavisli Kayma',
+                title: 'Kavisli Kayma (Rotasyonel Heyelan)',
+                badge: 'Kütle Hareketi • Dönmeli',
+                badgeColor: 'bg-rose-100 text-rose-800',
+                desc: 'Homojen ve suya doygun toprak/kil kütlelerinin, kaşık şeklindeki içbükey (kavisli) bir kayma yüzeyi boyunca geriye doğru dönerek aşağı çökmesidir.',
+                mechanism: 'Kütle kavisli yüzey boyunca kayarken üst kısımda dik bir "kopma yüzeyi" oluşur. Kayan blok geriye doğru yatar (üzerindeki ağaçlar yamaca doğru eğilir) ve alt kısımda kabarma meydana gelir.',
+                note: 'Düzlemsel kaymadan farkı, kayma yüzeyinin düz değil kaşık gibi kavisli olması ve kayan bloğun dönme (rotasyon) hareketi yapmasıdır.',
+                camPos: [10.4, 6.5, 10.4],
+                camTarget: [0, 1.5, 0]
+            },
+            {
+                id: 'camur',
+                shortTitle: '5. Çamur Akıntısı',
+                title: 'Çamur Akıntısı',
+                badge: 'Kütle Hareketi • Akışkan',
+                badgeColor: 'bg-yellow-100 text-yellow-800',
+                desc: 'Suyla aşırı doygun hâle gelmiş gevşek toprak, kil, kum ve taş karışımının dik vadiler ve oluklar boyunca yoğun bir sıvı gibi hızla akmasıdır.',
+                mechanism: 'Şiddetli sağanak yağışlar veya ani kar erimeleri, bitki örtüsünden yoksun yamaçlardaki malzemeyi çamura dönüştürür. V şeklindeki vadi boyunca hızlanan akıntı, eğimin azaldığı etekte yelpaze şeklinde yayılır.',
+                note: 'Yüksek hızı ve taşıdığı kaya parçaları nedeniyle yerleşim alanları ve tarım arazileri için oldukça yıkıcı bir kütle hareketidir.',
+                camPos: [8.8, 7.8, 11.2],
+                camTarget: [0, 1.0, 0.4]
+            },
+            {
+                id: 'kaya',
+                shortTitle: '6. Kaya Düşmesi',
+                title: 'Kaya Düşmesi',
+                badge: 'Kütle Hareketi • Ani',
+                badgeColor: 'bg-slate-200 text-slate-800',
+                desc: 'Çok dik yamaçlarda ve falez/uçurum kenarlarında, çatlaklı kaya bloklarının ana kayadan koparak serbest düşme ve sıçrama hareketiyle eteklere yuvarlanmasıdır.',
+                mechanism: 'Fiziksel parçalanma (donma-çözülme), bitki köklerinin çatlakları genişletmesi veya sarsıntılar sonucu dengesi bozulan kayalar kopar. Yamaçtan yuvarlanıp sıçrayarak tabanda "moloz yığını" oluşturur.',
+                note: 'En hızlı gerçekleşen kütle hareketidir. Karayolları ve dağ eteklerindeki yerleşimlerde çelik ağlar ve bariyerlerle önlem alınır.',
+                camPos: [9.8, 6.8, 10.6],
+                camTarget: [0, 1.8, 0]
+            }
+        ];
+
+        // =========================================================================
+        // 2. GLOBAL APPLICATION STATE
+        // =========================================================================
+        let scene, camera, renderer, controls;
+        let activeModeId = 'erozyon';
+        let isPlaying = true;
+        let simSpeed = 1.0;
+        let showLabels = true;
+        let simTime = 0;
+
+        // Erosion parameters
+        let rainIntensity = 0.70; // 0.15 to 1.0
+        let slopeAngleDeg = 32;   // 18 to 48
+
+        // Camera smooth transition state
+        let camLerpActive = false;
+        const targetCamPos = new THREE.Vector3();
+        const targetControlsPos = new THREE.Vector3();
+
+        // Active diorama container & labels
+        let currentDioramaGroup = null;
+        let activeUpdateFn = null;
+        let activeLabels = []; // { element, worldPos: THREE.Vector3, anchorObj?: THREE.Object3D, localOffset?: THREE.Vector3 }
+
+        // Shared Materials (for clean, consistent geological look & fast switching)
+        const MAT = {
+            pedestal: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, metalness: 0.1 }),
+            bedrock: new THREE.MeshStandardMaterial({ color: 0x5b636e, roughness: 0.92, flatShading: true }),
+            subsoil: new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.88, flatShading: true }),
+            claySlip: new THREE.MeshStandardMaterial({ color: 0xc2956e, roughness: 0.35, metalness: 0.08, flatShading: true }),
+            topsoil: new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.92, flatShading: true }),
+            bareSoil: new THREE.MeshStandardMaterial({ color: 0x8f6241, roughness: 0.95, flatShading: true }),
+            grass: new THREE.MeshStandardMaterial({ color: 0x4d8b31, roughness: 0.85, flatShading: true }),
+            grassLight: new THREE.MeshStandardMaterial({ color: 0x65a33b, roughness: 0.85, flatShading: true }),
+            trunk: new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 }),
+            foliageDark: new THREE.MeshStandardMaterial({ color: 0x2d6a31, roughness: 0.82, flatShading: true }),
+            foliageMid: new THREE.MeshStandardMaterial({ color: 0x3f8f3d, roughness: 0.82, flatShading: true }),
+            rockDark: new THREE.MeshStandardMaterial({ color: 0x646c75, roughness: 0.9, flatShading: true }),
+            rockLight: new THREE.MeshStandardMaterial({ color: 0x838c96, roughness: 0.88, flatShading: true }),
+            waterClear: new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.78 }),
+            mudWater: new THREE.MeshStandardMaterial({ color: 0x7c5534, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.88 }),
+            mudThick: new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.32, metalness: 0.08, flatShading: true }),
+            rain: new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.72 }),
+            cloud: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.95, transparent: true, opacity: 0.92 }),
+            pole: new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.85 }),
+            root: new THREE.MeshStandardMaterial({ color: 0x785032, roughness: 0.95 })
+        };
+
+        // =========================================================================
+        // 3. GEOMETRY & PROP HELPERS
+        // =========================================================================
+
+        /**
+         * Creates an extruded 3D geological block from a 2D array of [x, y] points along the Z axis.
+         */
+        function createExtrudedLayer(points2D, depth, material, zOffset = 0) {
+            const shape = new THREE.Shape();
+            shape.moveTo(points2D[0][0], points2D[0][1]);
+            for (let i = 1; i < points2D.length; i++) {
+                shape.lineTo(points2D[i][0], points2D[i][1]);
+            }
+            shape.closePath();
+
+            const geom = new THREE.ExtrudeGeometry(shape, {
+                depth: depth,
+                bevelEnabled: false,
+                steps: 1
+            });
+            geom.translate(0, 0, -depth / 2 + zOffset);
+            const mesh = new THREE.Mesh(geom, material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+
+        /**
+         * Creates a stylized low-poly pine or broadleaf tree.
+         */
+        function createTree(scale = 1, type = 'pine') {
+            const group = new THREE.Group();
+
+            const trunkH = 0.65 * scale;
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.06 * scale, 0.1 * scale, trunkH, 6),
+                MAT.trunk
+            );
+            trunk.position.y = trunkH / 2;
+            trunk.castShadow = true;
+            group.add(trunk);
+
+            if (type === 'pine') {
+                const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.45 * scale, 0.85 * scale, 7), MAT.foliageDark);
+                c1.position.y = trunkH + 0.25 * scale;
+                c1.castShadow = true;
+                group.add(c1);
+
+                const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.35 * scale, 0.7 * scale, 7), MAT.foliageMid);
+                c2.position.y = trunkH + 0.65 * scale;
+                c2.castShadow = true;
+                group.add(c2);
+            } else {
+                const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42 * scale, 0), MAT.foliageMid);
+                crown.position.y = trunkH + 0.35 * scale;
+                crown.scale.set(1, 0.9, 1);
+                crown.castShadow = true;
+                group.add(crown);
+            }
+            return group;
+        }
+
+        /**
+         * Creates a sleek museum diorama wooden/slate base pedestal.
+         */
+        function createPedestal(width, depth) {
+            const base = new THREE.Mesh(
+                new THREE.BoxGeometry(width + 0.4, 0.45, depth + 0.4),
+                MAT.pedestal
+            );
+            base.position.y = -0.225;
+            base.receiveShadow = true;
+            base.castShadow = true;
+            return base;
+        }
+
+        /**
+         * Creates a low-poly raincloud cluster.
+         */
+        function createCloud(scale = 1) {
+            const g = new THREE.Group();
+            const positions = [
+                [0, 0, 0, 0.85],
+                [-0.75, -0.1, 0.1, 0.65],
+                [0.75, -0.12, -0.1, 0.68],
+                [0.2, 0.25, 0.2, 0.6],
+                [-0.3, 0.2, -0.25, 0.58]
+            ];
+            positions.forEach(([x, y, z, r]) => {
+                const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r * scale, 1), MAT.cloud);
+                puff.position.set(x * scale, y * scale, z * scale);
+                g.add(puff);
+            });
+            return g;
+        }
+
+        /**
+         * Creates a 3D floating label linked either to a static world position or an animated Object3D.
+         */
+        function addLabel(text, colorHex, worldPos, anchorObj = null, localOffset = null) {
+            const el = document.createElement('div');
+            el.className = 'label-3d';
+            el.innerHTML = `<span class="label-dot" style="background:${colorHex}"></span><span>${text}</span>`;
+            el.style.display = showLabels ? 'flex' : 'none';
+            document.getElementById('labels-layer').appendChild(el);
+
+            activeLabels.push({
+                element: el,
+                worldPos: worldPos ? worldPos.clone() : new THREE.Vector3(),
+                anchorObj,
+                localOffset: localOffset ? localOffset.clone() : new THREE.Vector3()
+            });
+        }
+
+        function clearLabels() {
+            const layer = document.getElementById('labels-layer');
+            layer.innerHTML = '';
+            activeLabels = [];
+        }
+
+        function updateLabelsProjection() {
+            if (!showLabels) return;
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            const tempV = new THREE.Vector3();
+
+            for (const lbl of activeLabels) {
+                if (lbl.anchorObj) {
+                    lbl.anchorObj.updateWorldMatrix(true, false);
+                    tempV.copy(lbl.localOffset).applyMatrix4(lbl.anchorObj.matrixWorld);
+                } else {
+                    tempV.copy(lbl.worldPos);
+                }
+
+                tempV.project(camera);
+
+                // Hide if behind camera
+                if (tempV.z > 1) {
+                    lbl.element.style.opacity = '0';
+                } else {
+                    const x = (tempV.x * 0.5 + 0.5) * width;
+                    const y = (-(tempV.y * 0.5) + 0.5) * height;
+                    lbl.element.style.left = `${x}px`;
+                    lbl.element.style.top = `${y}px`;
+                    lbl.element.style.opacity = '1';
+                }
+            }
+        }
+
+        // =========================================================================
+        // 4. MODE BUILDERS (6 GEOLOGICAL 3D MODELS)
+        // =========================================================================
+
+        /**
+         * MODE 1: EROZYON (Split Vegetated vs. Bare Hillside)
+         */
+        function buildErosionMode() {
+            const group = new THREE.Group();
+            const W = 9.6; // Total width (left = vegetated, right = bare)
+            const D = 6.2; // Depth along Z
+            group.add(createPedestal(W, D));
+
+            // Slope height controlled by slopeAngleDeg (18..48 -> height ~ 2.4..5.2)
+            const slopeH = 2.0 + ((slopeAngleDeg - 18) / 30) * 2.8;
+            const basinTopY = 0.65;
+
+            // Helper to build one half of the split hillside (profile in Y-Z plane, extruded along X!)
+            // Wait: let's have slope descend from back (-Z) to front (+Z) so front view clearly sees BOTH sides side-by-side!
+            // Left side: X in [-4.8, -0.08] (Vegetated), Right side: X in [0.08, 4.8] (Bare)
+            function buildHalfHill(isVegetated) {
+                const halfW = W / 2 - 0.08;
+                const xCenter = isVegetated ? -W / 4 - 0.04 : W / 4 + 0.04;
+                const halfGroup = new THREE.Group();
+                halfGroup.position.x = xCenter;
+
+                // Helper to extrude a 2D shape defined in (z, y) along X
+                function extrudeZY(ptsZY, mat) {
+                    const shape = new THREE.Shape();
+                    shape.moveTo(ptsZY[0][0], ptsZY[0][1]);
+                    for (let i = 1; i < ptsZY.length; i++) shape.lineTo(ptsZY[i][0], ptsZY[i][1]);
+                    shape.closePath();
+                    const geom = new THREE.ExtrudeGeometry(shape, { depth: halfW, bevelEnabled: false });
+                    // Extrude is along +Z; rotate so shape X -> world Z, shape Y -> world Y, extrude Z -> world X
+                    geom.translate(0, 0, -halfW / 2);
+                    geom.rotateY(-Math.PI / 2);
+                    // Note: rotateY(-PI/2) maps (x, y, z) -> (-z, y, x).
+                    // Wait: let's check: x' = -z, z' = x. So shape's X becomes world +Z!
+                    const m = new THREE.Mesh(geom, mat);
+                    m.castShadow = true;
+                    m.receiveShadow = true;
+                    return m;
+                }
+
+                // Z goes from -3.1 (back high) to +1.6 (slope toe) to +3.1 (basin front)
+                const zBack = -D / 2;
+                const zCrest = -D / 2 + 1.0;
+                const zToe = 1.45;
+                const zFront = D / 2;
+
+                // 1. Bedrock layer
+                halfGroup.add(extrudeZY([
+                    [zBack, 0], [zFront, 0], [zFront, 0.45],
+                    [zToe, 0.45], [zCrest, slopeH * 0.45], [zBack, slopeH * 0.45]
+                ], MAT.bedrock));
+
+                // 2. Subsoil layer
+                halfGroup.add(extrudeZY([
+                    [zBack, slopeH * 0.45], [zCrest, slopeH * 0.45], [zToe, 0.45],
+                    [zToe, 0.72], [zCrest, slopeH * 0.78], [zBack, slopeH * 0.78]
+                ], MAT.subsoil));
+
+                // 3. Topsoil layer
+                halfGroup.add(extrudeZY([
+                    [zBack, slopeH * 0.78], [zCrest, slopeH * 0.78], [zToe, 0.72],
+                    [zToe, 0.92], [zCrest, slopeH], [zBack, slopeH]
+                ], isVegetated ? MAT.topsoil : MAT.bareSoil));
+
+                // Basin walls (glass-like front retaining lip)
+                const lip = new THREE.Mesh(
+                    new THREE.BoxGeometry(halfW, 0.75, 0.12),
+                    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45, roughness: 0.1 })
+                );
+                lip.position.set(0, 0.82, zFront - 0.06);
+                halfGroup.add(lip);
+
+                // If vegetated: add grass sheet + trees + visible roots on side
+                if (isVegetated) {
+                    halfGroup.add(extrudeZY([
+                        [zBack, slopeH], [zCrest, slopeH], [zToe, 0.92],
+                        [zToe, 1.06], [zCrest, slopeH + 0.16], [zBack, slopeH + 0.16]
+                    ], MAT.grass));
+
+                    // Place 11 trees & bushes along the vegetated slope
+                    const treeCoords = [
+                        [-1.5, -2.3, 1.15, 'pine'], [-0.2, -2.5, 1.25, 'broad'], [1.3, -2.2, 1.05, 'pine'],
+                        [-1.6, -1.0, 1.0, 'broad'], [-0.3, -1.2, 1.15, 'pine'], [1.1, -0.9, 1.0, 'broad'],
+                        [-1.2, 0.2, 0.95, 'pine'], [0.2, 0.0, 1.05, 'broad'], [1.4, 0.3, 0.9, 'pine'],
+                        [-0.7, 0.9, 0.85, 'broad'], [0.9, 1.0, 0.85, 'pine']
+                    ];
+                    treeCoords.forEach(([tx, tz, sc, tType]) => {
+                        const tFrac = Math.max(0, Math.min(1, (tz - zCrest) / (zToe - zCrest)));
+                        const ty = tz <= zCrest ? slopeH + 0.12 : (slopeH + 0.12) * (1 - tFrac) + 1.02 * tFrac;
+                        const tree = createTree(sc * 0.85, tType);
+                        tree.position.set(tx, ty - 0.05, tz);
+                        halfGroup.add(tree);
+                    });
+
+                    // Visible roots on the left outer cross-section edge
+                    for (let i = 0; i < 6; i++) {
+                        const tz = -1.6 + i * 0.55;
+                        const tFrac = Math.max(0, Math.min(1, (tz - zCrest) / (zToe - zCrest)));
+                        const ty = (slopeH) * (1 - tFrac) + 0.9 * tFrac;
+                        const root = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.01, 0.45, 5), MAT.root);
+                        root.position.set(-halfW / 2 - 0.01, ty - 0.22, tz);
+                        root.rotation.z = (i % 2 === 0 ? 0.25 : -0.2);
+                        halfGroup.add(root);
+                    }
+                } else {
+                    // Bare side: add small scattered pebbles & subtle erosion gullies
+                    for (let i = 0; i < 16; i++) {
+                        const px = (Math.random() - 0.5) * (halfW - 0.5);
+                        const pz = zCrest + Math.random() * (zToe - zCrest - 0.2);
+                        const tFrac = (pz - zCrest) / (zToe - zCrest);
+                        const py = slopeH * (1 - tFrac) + 0.92 * tFrac;
+                        const pebble = new THREE.Mesh(
+                            new THREE.DodecahedronGeometry(0.07 + Math.random() * 0.08, 0),
+                            i % 2 === 0 ? MAT.rockDark : MAT.rockLight
+                        );
+                        pebble.position.set(px, py + 0.03, pz);
+                        pebble.castShadow = true;
+                        halfGroup.add(pebble);
+                    }
+                }
+
+                return halfGroup;
+            }
+
+            group.add(buildHalfHill(true));
+            group.add(buildHalfHill(false));
+
+            // Center divider wall
+            const divider = new THREE.Mesh(
+                new THREE.BoxGeometry(0.12, slopeH + 0.4, D),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.42, roughness: 0.2 })
+            );
+            divider.position.set(0, (slopeH + 0.4) / 2, 0);
+            group.add(divider);
+
+            // Water basins (Left = Clean water, Right = Muddy sediment water that rises & turns browner)
+            const basinDepth = D / 2 - 1.45 - 0.1;
+            const basinZ = 1.45 + basinDepth / 2;
+            const halfW = W / 2 - 0.14;
+
+            const leftWater = new THREE.Mesh(new THREE.BoxGeometry(halfW, 0.35, basinDepth), MAT.waterClear.clone());
+            leftWater.position.set(-W / 4 - 0.04, 0.62, basinZ);
+            group.add(leftWater);
+
+            const rightWaterMat = MAT.mudWater.clone();
+            rightWaterMat.color.setHex(0x6b8e9b); // starts slightly murky, becomes muddy brown
+            const rightWater = new THREE.Mesh(new THREE.BoxGeometry(halfW, 0.35, basinDepth), rightWaterMat);
+            rightWater.position.set(W / 4 + 0.04, 0.62, basinZ);
+            group.add(rightWater);
+
+            // Sediment accumulation mound inside right basin
+            const sedimentMound = new THREE.Mesh(
+                new THREE.BoxGeometry(halfW - 0.1, 0.05, basinDepth - 0.1),
+                MAT.bareSoil
+            );
+            sedimentMound.position.set(W / 4 + 0.04, 0.48, basinZ);
+            group.add(sedimentMound);
+
+            // Rainclouds hovering above
+            const cloud1 = createCloud(0.95);
+            cloud1.position.set(-2.2, slopeH + 2.3, -0.8);
+            group.add(cloud1);
+            const cloud2 = createCloud(1.0);
+            cloud2.position.set(2.2, slopeH + 2.3, -0.8);
+            group.add(cloud2);
+
+            // Animated Raindrops (InstancedMesh for smooth 60fps)
+            const MAX_RAIN = 260;
+            const rainGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.38, 4);
+            const rainMesh = new THREE.InstancedMesh(rainGeo, MAT.rain, MAX_RAIN);
+            const rainData = [];
+            for (let i = 0; i < MAX_RAIN; i++) {
+                rainData.push({
+                    x: (Math.random() - 0.5) * (W - 0.4),
+                    y: 1.5 + Math.random() * (slopeH + 1.5),
+                    z: -2.4 + Math.random() * 4.2,
+                    speed: 5.5 + Math.random() * 3.0
+                });
+            }
+            group.add(rainMesh);
+
+            // Animated Eroding Soil / Sediment Particles (mostly on right bare slope)
+            const MAX_SOIL = 110;
+            const soilGeo = new THREE.DodecahedronGeometry(0.075, 0);
+            const soilMesh = new THREE.InstancedMesh(soilGeo, MAT.bareSoil, MAX_SOIL);
+            const soilData = [];
+            const zCrest = -D / 2 + 1.0;
+            const zToe = 1.45;
+            for (let i = 0; i < MAX_SOIL; i++) {
+                soilData.push({
+                    x: 0.25 + Math.random() * (W / 2 - 0.5),
+                    t: Math.random(), // 0 at crest, 1 at basin
+                    speed: 0.18 + Math.random() * 0.22,
+                    scale: 0.6 + Math.random() * 0.9
+                });
+            }
+            group.add(soilMesh);
+
+            // Runoff water streaks on bare slope
+            const MAX_RUNOFF = 45;
+            const runoffGeo = new THREE.SphereGeometry(0.06, 6, 6);
+            const runoffMesh = new THREE.InstancedMesh(runoffGeo, MAT.mudWater, MAX_RUNOFF);
+            const runoffData = [];
+            for (let i = 0; i < MAX_RUNOFF; i++) {
+                runoffData.push({
+                    x: 0.3 + Math.random() * (W / 2 - 0.6),
+                    t: Math.random(),
+                    speed: 0.45 + Math.random() * 0.35
+                });
+            }
+            group.add(runoffMesh);
+
+            // 3D Labels
+            addLabel('Bitki Örtülü Yamaç', '#10b981', new THREE.Vector3(-2.5, slopeH + 1.0, -1.0));
+            addLabel('Bitkisiz (Çıplak) Yamaç', '#f59e0b', new THREE.Vector3(2.5, slopeH + 0.4, -1.0));
+            addLabel('Temiz Su Birikimi', '#38bdf8', new THREE.Vector3(-2.4, 1.15, 2.3));
+            addLabel('Aşınma ve Çamurlu Birikme', '#ef4444', new THREE.Vector3(2.4, 1.25, 2.3));
+            addLabel('Ana Kaya', '#94a3b8', new THREE.Vector3(-4.85, 0.35, -0.5));
+
+            let erosionProgress = 0;
+            const dummy = new THREE.Object3D();
+
+            const updateFn = (dt) => {
+                const factor = rainIntensity * (0.65 + (slopeAngleDeg - 18) / 30);
+                erosionProgress = Math.min(1, erosionProgress + dt * 0.065 * factor);
+
+                // Update HUD soil loss bars
+                const barePct = Math.round(erosionProgress * 100);
+                const vegPct = Math.round(erosionProgress * 6);
+                document.getElementById('soil-loss-pct').textContent = `%${barePct}`;
+                document.getElementById('soil-loss-bar').style.width = `${barePct}%`;
+                document.getElementById('veg-loss-pct').textContent = `%${vegPct}`;
+                document.getElementById('veg-loss-bar').style.width = `${vegPct}%`;
+
+                // Update rain particles
+                const activeRainCount = Math.floor(MAX_RAIN * rainIntensity);
+                for (let i = 0; i < MAX_RAIN; i++) {
+                    if (i >= activeRainCount) {
+                        dummy.scale.set(0, 0, 0);
+                        dummy.updateMatrix();
+                        rainMesh.setMatrixAt(i, dummy.matrix);
+                        continue;
+                    }
+                    const p = rainData[i];
+                    p.y -= p.speed * (0.6 + rainIntensity * 0.8) * dt;
+                    if (p.y < 0.8) {
+                        p.y = slopeH + 2.0 + Math.random() * 0.5;
+                    }
+                    dummy.position.set(p.x, p.y, p.z);
+                    dummy.scale.set(1, 1, 1);
+                    dummy.rotation.set(0, 0, 0);
+                    dummy.updateMatrix();
+                    rainMesh.setMatrixAt(i, dummy.matrix);
+                }
+                rainMesh.instanceMatrix.needsUpdate = true;
+
+                // Update eroding soil particles on right slope
+                const activeSoilCount = Math.floor(MAX_SOIL * Math.min(1, factor * 0.9));
+                for (let i = 0; i < MAX_SOIL; i++) {
+                    if (i >= activeSoilCount) {
+                        dummy.scale.set(0, 0, 0);
+                        dummy.updateMatrix();
+                        soilMesh.setMatrixAt(i, dummy.matrix);
+                        continue;
+                    }
+                    const s = soilData[i];
+                    s.t += s.speed * factor * dt;
+                    if (s.t > 1.05) {
+                        s.t = 0;
+                        s.x = 0.25 + Math.random() * (W / 2 - 0.5);
+                    }
+                    const z = zCrest + Math.min(1, s.t) * (zToe - zCrest + 0.55);
+                    const y = slopeH * (1 - Math.min(1, s.t)) + 0.95 * Math.min(1, s.t) + 0.05;
+                    dummy.position.set(s.x, Math.max(0.65, y), z);
+                    dummy.rotation.set(s.t * 10, s.t * 6, 0);
+                    dummy.scale.setScalar(s.scale);
+                    dummy.updateMatrix();
+                    soilMesh.setMatrixAt(i, dummy.matrix);
+                }
+                soilMesh.instanceMatrix.needsUpdate = true;
+
+                // Update runoff streaks
+                const activeRunoff = Math.floor(MAX_RUNOFF * rainIntensity);
+                for (let i = 0; i < MAX_RUNOFF; i++) {
+                    if (i >= activeRunoff) {
+                        dummy.scale.set(0, 0, 0);
+                        dummy.updateMatrix();
+                        runoffMesh.setMatrixAt(i, dummy.matrix);
+                        continue;
+                    }
+                    const r = runoffData[i];
+                    r.t += r.speed * factor * dt;
+                    if (r.t > 1) r.t = 0;
+                    const z = zCrest + r.t * (zToe - zCrest + 0.25);
+                    const y = slopeH * (1 - r.t) + 0.94 * r.t + 0.04;
+                    dummy.position.set(r.x, y, z);
+                    dummy.scale.set(0.8, 0.35, 2.2);
+                    dummy.rotation.set(0.4, 0, 0);
+                    dummy.updateMatrix();
+                    runoffMesh.setMatrixAt(i, dummy.matrix);
+                }
+                runoffMesh.instanceMatrix.needsUpdate = true;
+
+                // Right basin turns progressively muddier & sediment rises
+                const cStart = new THREE.Color(0x5288a8);
+                const cMud = new THREE.Color(0x7c4d25);
+                rightWaterMat.color.lerpColors(cStart, cMud, erosionProgress);
+                sedimentMound.scale.y = 1 + erosionProgress * 7.0;
+                sedimentMound.position.y = 0.48 + (erosionProgress * 0.16);
+                rightWater.position.y = 0.62 + erosionProgress * 0.18;
+            };
+
+            return { group, updateFn };
+        }
+
+        /**
+         * MODE 2: SÜRÜNME (Toprak Sürünmesi - Soil Creep)
+         */
+        function buildCreepMode() {
+            const group = new THREE.Group();
+            const W = 8.4;
+            const D = 5.4;
+            group.add(createPedestal(W, D));
+
+            // Slope descends from Left (-X) to Right (+X)
+            // Stable Bedrock
+            group.add(createExtrudedLayer([
+                [-4.2, 0], [4.2, 0], [4.2, 0.65], [-1.8, 2.55], [-4.2, 2.55]
+            ], D, MAT.bedrock));
+
+            // Creeping Upper Soil + Grass Layer (using a subdivided box/grid so vertices can bend downslope!)
+            const creepGeo = new THREE.BoxGeometry(8.4, 1.15, D, 24, 6, 4);
+            const posAttr = creepGeo.attributes.position;
+            const origPos = new Float32Array(posAttr.array.length);
+
+            // Shape the box into a slope sitting cleanly on top of bedrock
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const y = posAttr.getY(i); // -0.575 to +0.575
+                const z = posAttr.getZ(i);
+
+                let baseH = 2.55;
+                if (x > -1.8) {
+                    const t = (x - (-1.8)) / (4.2 - (-1.8));
+                    baseH = 2.55 * (1 - t) + 0.65 * t;
+                }
+                const newY = baseH + (y + 0.575);
+                posAttr.setXYZ(i, x, newY, z);
+            }
+            origPos.set(posAttr.array);
+            creepGeo.computeVertexNormals();
+
+            // Multi-material or vertex colors so top is green grass and sides are topsoil/subsoil!
+            const colors = [];
+            const cGrass = new THREE.Color(0x4d8b31);
+            const cTop = new THREE.Color(0x5c3d28);
+            const cSub = new THREE.Color(0x9c6644);
+
+            for (let i = 0; i < posAttr.count; i++) {
+                const y = posAttr.getY(i);
+                const x = posAttr.getX(i);
+                let baseH = 2.55;
+                if (x > -1.8) {
+                    const t = (x + 1.8) / 6.0;
+                    baseH = 2.55 * (1 - t) + 0.65 * t;
+                }
+                const relH = y - baseH; // 0 to 1.15
+                if (relH > 0.98) colors.push(cGrass.r, cGrass.g, cGrass.b);
+                else if (relH > 0.55) colors.push(cTop.r, cTop.g, cTop.b);
+                else colors.push(cSub.r, cSub.g, cSub.b);
+            }
+            creepGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            const creepMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, flatShading: true });
+            const creepMesh = new THREE.Mesh(creepGeo, creepMat);
+            creepMesh.castShadow = true;
+            creepMesh.receiveShadow = true;
+            group.add(creepMesh);
+
+            // Add trees and wooden fence posts that tilt downhill as soil creeps
+            const tiltingProps = [];
+            const propPositions = [
+                { x: -1.1, z: -1.4, type: 'tree', scale: 1.05 },
+                { x: 0.3, z: -0.9, type: 'tree', scale: 0.95 },
+                { x: 1.8, z: -1.3, type: 'tree', scale: 1.0 },
+                { x: -0.6, z: 1.1, type: 'pole' },
+                { x: 0.8, z: 1.1, type: 'pole' },
+                { x: 2.2, z: 1.1, type: 'pole' },
+                { x: 0.1, z: 0.1, type: 'tree', scale: 0.85 }
+            ];
+
+            propPositions.forEach(p => {
+                const t = Math.max(0, Math.min(1, (p.x + 1.8) / 6.0));
+                const baseY = 2.55 * (1 - t) + 0.65 * t + 1.12;
+                let obj;
+                if (p.type === 'tree') {
+                    obj = createTree(p.scale, 'pine');
+                } else {
+                    obj = new THREE.Group();
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.35, 6), MAT.pole);
+                    post.position.y = 0.675;
+                    post.castShadow = true;
+                    obj.add(post);
+                    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.45), MAT.pole);
+                    cross.position.y = 1.15;
+                    obj.add(cross);
+                }
+                obj.position.set(p.x, baseY, p.z);
+                group.add(obj);
+                tiltingProps.push({ obj, origX: p.x, origY: baseY });
+            });
+
+            // Vertical reference stakes embedded on front face to clearly show soil layer bending
+            const markers = [];
+            for (let k = 0; k < 4; k++) {
+                const mx = -0.8 + k * 1.15;
+                const t = (mx + 1.8) / 6.0;
+                const baseH = 2.55 * (1 - t) + 0.65 * t;
+                const pts = [];
+                for (let j = 0; j < 5; j++) {
+                    const dot = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.065, 8, 8),
+                        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.3 })
+                    );
+                    dot.position.set(mx, baseH + 0.15 + j * 0.24, D / 2 + 0.03);
+                    group.add(dot);
+                    pts.push({ mesh: dot, origX: mx, origY: baseH + 0.15 + j * 0.24, layerFrac: j / 4 });
+                }
+                markers.push(pts);
+            }
+
+            // 3D Labels
+            addLabel('Eğilen Ağaçlar ve Direkler', '#10b981', new THREE.Vector3(0.4, 4.3, -0.8));
+            addLabel('Yavaş Sürünen Üst Toprak', '#f59e0b', new THREE.Vector3(1.2, 2.3, 2.75));
+            addLabel('Sabit Ana Kaya', '#94a3b8', new THREE.Vector3(-2.4, 1.0, 2.75));
+
+            let creepProgress = 0;
+            const updateFn = (dt) => {
+                // Smooth looping slow creep (0 -> 1 over ~9 seconds, brief pause, reset)
+                creepProgress += dt * 0.14;
+                const phase = creepProgress % 1.35;
+                const p = Math.min(1, phase); // 0..1 active creep, 1..1.35 hold
+
+                // Deform upper soil vertices (upper surface moves more than lower boundary -> shear bending)
+                for (let i = 0; i < posAttr.count; i++) {
+                    const ox = origPos[i * 3];
+                    const oy = origPos[i * 3 + 1];
+                    const oz = origPos[i * 3 + 2];
+
+                    let baseH = 2.55;
+                    if (ox > -1.8) {
+                        const t = (ox + 1.8) / 6.0;
+                        baseH = 2.55 * (1 - t) + 0.65 * t;
+                    }
+                    const relH = Math.max(0, Math.min(1, (oy - baseH) / 1.15));
+                    // Only slope region (x > -2.2) creeps downslope
+                    const slopeMask = Math.max(0, Math.min(1, (ox + 2.2) / 1.4));
+                    const shift = p * 0.85 * Math.pow(relH, 1.4) * slopeMask;
+
+                    posAttr.setXYZ(i, ox + shift * 0.94, oy - shift * 0.3, oz);
+                }
+                posAttr.needsUpdate = true;
+
+                // Tilt trees and poles downslope (-Z rotation tilts right/+X)
+                tiltingProps.forEach(item => {
+                    item.obj.rotation.z = -p * 0.48;
+                    item.obj.position.x = item.origX + p * 0.65;
+                    item.obj.position.y = item.origY - p * 0.21;
+                });
+
+                // Bend yellow stratigraphic marker dots
+                markers.forEach(col => {
+                    col.forEach(pt => {
+                        const shift = p * 0.85 * Math.pow(pt.layerFrac, 1.4);
+                        pt.mesh.position.x = pt.origX + shift * 0.94;
+                        pt.mesh.position.y = pt.origY - shift * 0.3;
+                    });
+                });
+            };
+
+            return { group, updateFn };
+        }
+
+        /**
+         * MODE 3: DÜZLEMSEL KAYMA (Planar Landslide)
+         */
+        function buildPlanarSlideMode() {
+            const group = new THREE.Group();
+            const W = 8.6;
+            const D = 5.4;
+            group.add(createPedestal(W, D));
+
+            // Fixed lower bedrock with a clean inclined flat slip plane from (-2.2, 3.6) down to (3.8, 0.6)
+            // Slope angle: dy = -3.0, dx = 6.0 -> angle = atan2(-3, 6) = -26.56 deg
+            const slipAngle = Math.atan2(-3.0, 6.0);
+            const dirX = Math.cos(slipAngle);
+            const dirY = Math.sin(slipAngle);
+
+            // Stable Bedrock + Upper Crown
+            group.add(createExtrudedLayer([
+                [-4.3, 0], [4.3, 0], [4.3, 0.6], [3.8, 0.6], [-2.2, 3.6], [-4.3, 3.6]
+            ], D, MAT.bedrock));
+
+            // Back stable crown topsoil & grass on the far left (-4.3 to -2.2)
+            group.add(createExtrudedLayer([
+                [-4.3, 3.6], [-2.2, 3.6], [-2.2, 4.35], [-4.3, 4.35]
+            ], D, MAT.subsoil));
+            group.add(createExtrudedLayer([
+                [-4.3, 4.35], [-2.2, 4.35], [-2.2, 4.55], [-4.3, 4.55]
+            ], D, MAT.grass));
+
+            // Glistening Flat Slip Plane Strip (Wet clay layer)
+            const slipPlaneLen = Math.hypot(6.0, 3.0);
+            const slipPlane = new THREE.Mesh(
+                new THREE.BoxGeometry(slipPlaneLen, 0.14, D + 0.06),
+                MAT.claySlip
+            );
+            slipPlane.position.set(0.8, 2.1, 0);
+            slipPlane.rotation.z = slipAngle;
+            slipPlane.receiveShadow = true;
+            group.add(slipPlane);
+
+            // Sliding Cohesive Block Group (Slides linearly down along the flat slip plane!)
+            const slidingBlock = new THREE.Group();
+            // Block polygon sits right on top of the flat plane from x=-2.15 to x=1.45
+            const bPtsSub = [
+                [-2.15, 3.62], [1.45, 1.82], [1.65, 2.55], [-1.95, 4.35]
+            ];
+            slidingBlock.add(createExtrudedLayer(bPtsSub, D - 0.12, MAT.subsoil));
+
+            const bPtsTop = [
+                [-1.95, 4.35], [1.65, 2.55], [1.75, 2.76], [-1.85, 4.56]
+            ];
+            slidingBlock.add(createExtrudedLayer(bPtsTop, D - 0.12, MAT.grass));
+
+            // Add trees riding on the sliding block
+            const blockTrees = [
+                [-1.2, 4.25, -1.2, 0.95],
+                [-0.3, 3.8, 0.8, 1.05],
+                [0.6, 3.35, -0.7, 0.9],
+                [1.1, 3.1, 1.2, 0.85]
+            ];
+            blockTrees.forEach(([tx, ty, tz, sc]) => {
+                const tr = createTree(sc, 'broad');
+                tr.position.set(tx, ty - 0.08, tz);
+                slidingBlock.add(tr);
+            });
+            group.add(slidingBlock);
+
+            // Static trees on the stable upper crown
+            const crownTree1 = createTree(1.0, 'pine');
+            crownTree1.position.set(-3.3, 4.5, -1.0);
+            group.add(crownTree1);
+            const crownTree2 = createTree(0.9, 'pine');
+            crownTree2.position.set(-3.1, 4.5, 1.1);
+            group.add(crownTree2);
+
+            // Debris pebbles kicked up at the toe of the sliding block
+            const debris = [];
+            for (let i = 0; i < 18; i++) {
+                const rock = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(0.11 + Math.random() * 0.09, 0),
+                    i % 2 === 0 ? MAT.rockDark : MAT.topsoil
+                );
+                rock.castShadow = true;
+                group.add(rock);
+                debris.push({
+                    mesh: rock,
+                    z: (Math.random() - 0.5) * (D - 0.8),
+                    offset: Math.random() * 0.8
+                });
+            }
+
+            // 3D Labels
+            addLabel('Düzlemsel Kayma Yüzeyi', '#f59e0b', new THREE.Vector3(-0.9, 3.1, 2.8));
+            addLabel('Kayan Toprak Kütlesi', '#ef4444', null, slidingBlock, new THREE.Vector3(0.0, 4.4, 0));
+            addLabel('Ana Kaya (Sabit)', '#94a3b8', new THREE.Vector3(-1.5, 1.2, 2.8));
+
+            let slideT = 0;
+            const maxDist = 2.65;
+
+            const updateFn = (dt) => {
+                slideT += dt * 0.28;
+                const cycle = slideT % 1.9;
+                // 0..0.25 tension pause, 0.25..1.15 accelerating slide, 1.15..1.9 rest at bottom
+                let progress = 0;
+                if (cycle > 0.25) {
+                    const u = Math.min(1, (cycle - 0.25) / 0.9);
+                    // Ease-in-out cubic for realistic gravity slide & deceleration
+                    progress = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+                }
+
+                const dist = progress * maxDist;
+                slidingBlock.position.set(dirX * dist, dirY * dist, 0);
+
+                // Update toe debris rolling slightly ahead
+                debris.forEach((d, idx) => {
+                    const dd = Math.min(maxDist + 0.5, dist * (1.05 + d.offset * 0.2));
+                    d.mesh.position.set(1.65 + dirX * dd, 1.85 + dirY * dd, d.z);
+                    d.mesh.rotation.z = -dd * 3.0;
+                    d.mesh.visible = progress > 0.04;
+                });
+            };
+
+            return { group, updateFn };
+        }
+
+        /**
+         * MODE 4: KAVİSLİ KAYMA (Rotational Slump / Heyelan)
+         */
+        function buildCurvedSlideMode() {
+            const group = new THREE.Group();
+            const W = 8.6;
+            const D = 5.4;
+            group.add(createPedestal(W, D));
+
+            // Circle center for the spoon-shaped rotational slip surface
+            const cx = 1.0;
+            const cy = 5.2;
+            const R = 3.7;
+
+            // Angles along the circular arc (from upper scarp on left to toe on right)
+            // Left top point: angle ~ 195 deg? Wait: cx=1, cy=5.2, R=3.7.
+            // Bottom of circle is at (1.0, 1.5) -> angle = -PI/2 (270 deg).
+            // Left scarp intersection: angle = -PI/2 - 0.85 rad (~221 deg) -> x = 1 + 3.7*cos(-2.42) = -1.78, y = 5.2 + 3.7*sin(-2.42) = 2.75
+            // Let's tune cx=1.2, cy=5.0, R=3.8 so the arc cuts cleanly from x=-2.3, y=3.65 down to x=3.1, y=1.7!
+            const arcCx = 1.2;
+            const arcCy = 5.1;
+            const arcR = 3.85;
+            const aStart = -2.62; // Left upper scarp
+            const aEnd = -1.05;   // Right toe
+
+            // Build Stable Lower/Back Terrain with the concave scoop carved out
+            const stablePts = [
+                [-4.3, 0], [4.3, 0], [4.3, 1.0], [3.6, 1.0]
+            ];
+            // Follow arc backwards from aEnd to aStart
+            const steps = 20;
+            for (let i = 0; i <= steps; i++) {
+                const a = aEnd + (aStart - aEnd) * (i / steps);
+                stablePts.push([arcCx + arcR * Math.cos(a), arcCy + arcR * Math.sin(a)]);
+            }
+            stablePts.push([-2.2, 4.3], [-4.3, 4.3]);
+
+            group.add(createExtrudedLayer(stablePts, D, MAT.bedrock));
+
+            // Stable grass cap on left plateau (-4.3 to -2.2)
+            group.add(createExtrudedLayer([
+                [-4.3, 4.3], [-2.2, 4.3], [-2.2, 4.5], [-4.3, 4.5]
+            ], D, MAT.grass));
+
+            // Stable grass apron on right toe (3.2 to 4.3)
+            group.add(createExtrudedLayer([
+                [3.1, 1.0], [4.3, 1.0], [4.3, 1.18], [3.1, 1.18]
+            ], D, MAT.grass));
+
+            // Highlighted Curved Slip Surface Arc (visible on front cross-section)
+            const arcCurvePts = [];
+            for (let i = 0; i <= 24; i++) {
+                const a = aStart + (aEnd - aStart) * (i / 24);
+                arcCurvePts.push(new THREE.Vector3(arcCx + arcR * Math.cos(a), arcCy + arcR * Math.sin(a), D / 2 + 0.04));
+            }
+            const arcLine = new THREE.Mesh(
+                new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcCurvePts), 24, 0.065, 8, false),
+                new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35 })
+            );
+            group.add(arcLine);
+
+            // Rotational Slump Block (pivoted around (arcCx, arcCy, 0)!)
+            const pivotGroup = new THREE.Group();
+            pivotGroup.position.set(arcCx, arcCy, 0);
+
+            // Create the wedge shape in local coordinates relative to (arcCx, arcCy)
+            const slumpPts = [];
+            for (let i = 0; i <= steps; i++) {
+                const a = aStart + (aEnd - aStart) * (i / steps);
+                slumpPts.push([arcR * Math.cos(a), arcR * Math.sin(a)]);
+            }
+            // Top surface of the slump block (from toe back up to crest)
+            slumpPts.push([arcR * Math.cos(aEnd) - 0.1, arcR * Math.sin(aEnd) + 0.25]);
+            slumpPts.push([arcR * Math.cos(aStart) + 0.3, 4.3 - arcCy]);
+            slumpPts.push([arcR * Math.cos(aStart), 4.3 - arcCy]);
+
+            pivotGroup.add(createExtrudedLayer(slumpPts, D - 0.12, MAT.subsoil));
+
+            // Grass top on the slump block
+            const slumpGrassPts = [
+                [arcR * Math.cos(aStart), 4.3 - arcCy],
+                [arcR * Math.cos(aStart) + 0.3, 4.3 - arcCy],
+                [arcR * Math.cos(aEnd) - 0.1, arcR * Math.sin(aEnd) + 0.25],
+                [arcR * Math.cos(aEnd) - 0.1, arcR * Math.sin(aEnd) + 0.45],
+                [arcR * Math.cos(aStart) + 0.3, 4.5 - arcCy],
+                [arcR * Math.cos(aStart), 4.5 - arcCy]
+            ];
+            pivotGroup.add(createExtrudedLayer(slumpGrassPts, D - 0.12, MAT.grass));
+
+            // Trees on the slump block (they will visibly tilt BACKWARD toward the scarp as it rotates!)
+            const slumpTrees = [
+                [-2.6, -0.75, -1.1, 0.95],
+                [-1.3, -1.5, 0.9, 1.0],
+                [-0.2, -2.15, -0.6, 0.9]
+            ];
+            slumpTrees.forEach(([lx, ly, lz, sc]) => {
+                const tr = createTree(sc, 'pine');
+                tr.position.set(lx, ly, lz);
+                pivotGroup.add(tr);
+            });
+
+            group.add(pivotGroup);
+
+            // Static trees on left plateau
+            const stTree = createTree(1.0, 'broad');
+            stTree.position.set(-3.4, 4.45, -0.5);
+            group.add(stTree);
+
+            // Bulging toe mound at bottom right (grows as block slumps)
+            const toeBulge = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(0.95, 1),
+                MAT.subsoil
+            );
+            toeBulge.scale.set(1.2, 0.55, 2.3);
+            toeBulge.position.set(3.2, 1.15, 0);
+            toeBulge.castShadow = true;
+            group.add(toeBulge);
+
+            // 3D Labels
+            addLabel('Kopma Yüzeyi (Dik Yamaç)', '#ef4444', new THREE.Vector3(-2.2, 4.4, 1.2));
+            addLabel('Kavisli Kayma Yüzeyi', '#f59e0b', new THREE.Vector3(0.4, 1.35, 2.85));
+            addLabel('Geriye Yatan Blok', '#10b981', null, pivotGroup, new THREE.Vector3(-1.5, -0.1, 0));
+            addLabel('Tabanda Kabarma', '#d97706', new THREE.Vector3(3.4, 1.85, 0.8));
+
+            let rotT = 0;
+            const updateFn = (dt) => {
+                rotT += dt * 0.28;
+                const cycle = rotT % 1.9;
+                let p = 0;
+                if (cycle > 0.2) {
+                    const u = Math.min(1, (cycle - 0.2) / 0.95);
+                    p = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+                }
+
+                // Counter-clockwise (+Z) rotation moves the lower-left block DOWN and RIGHT while tilting its top BACKWARD (left)!
+                pivotGroup.rotation.z = p * 0.34;
+                toeBulge.scale.set(0.6 + p * 0.8, 0.2 + p * 0.55, 2.2);
+                toeBulge.position.x = 3.0 + p * 0.45;
+            };
+
+            return { group, updateFn };
+        }
+
+        /**
+         * MODE 5: ÇAMUR AKINTISI (Mudflow in Steep V-Shaped Valley)
+         */
+        function buildMudflowMode() {
+            const group = new THREE.Group();
+            const W = 8.4;
+            const D = 7.4;
+            group.add(createPedestal(W, D));
+
+            // Create a sculpted terrain mesh with a steep V-shaped valley descending from back (-Z) to front (+Z)
+            // and flattening into an alluvial fan plain near front (+Z > 1.2)
+            const segX = 36, segZ = 36;
+            const terrGeo = new THREE.PlaneGeometry(W, D, segX, segZ);
+            terrGeo.rotateX(-Math.PI / 2);
+
+            const pos = terrGeo.attributes.position;
+            const colors = [];
+            const cGrass = new THREE.Color(0x4d8b31);
+            const cRock = new THREE.Color(0x6b7280);
+            const cChannel = new THREE.Color(0x785233);
+            const cPlain = new THREE.Color(0x65a33b);
+
+            function getTerrainHeight(x, z) {
+                // z from -3.7 (back high) to +3.7 (front low plain)
+                const plainZ = 1.1;
+                if (z >= plainZ) {
+                    return 0.65;
+                }
+                const slopeFrac = (plainZ - z) / (plainZ - (-3.7)); // 0 at plain, 1 at back top
+                const baseSlopeY = 0.65 + slopeFrac * 3.8;
+
+                // Carve V-shaped valley around x = 0 (narrower at top, wider near mouth)
+                const valleyHalfW = 1.4 + (1 - slopeFrac) * 0.7;
+                const distFromCenter = Math.abs(x);
+                const vCut = distFromCenter < valleyHalfW
+                    ? (1 - distFromCenter / valleyHalfW) * 1.45 * Math.pow(slopeFrac, 0.65)
+                    : 0;
+
+                // Side mountain ridges
+                const ridgeBoost = Math.min(1.1, Math.max(0, (distFromCenter - 1.2) * 0.45)) * slopeFrac;
+
+                return Math.max(0.65, baseSlopeY - vCut + ridgeBoost);
+            }
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                const y = getTerrainHeight(x, z);
+                pos.setY(i, y);
+
+                if (z >= 1.05) {
+                    colors.push(cPlain.r, cPlain.g, cPlain.b);
+                } else if (Math.abs(x) < 0.85) {
+                    colors.push(cChannel.r, cChannel.g, cChannel.b);
+                } else if (y > 3.5) {
+                    colors.push(cRock.r, cRock.g, cRock.b);
+                } else {
+                    colors.push(cGrass.r, cGrass.g, cGrass.b);
+                }
+            }
+            terrGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            terrGeo.computeVertexNormals();
+
+            const terrMesh = new THREE.Mesh(
+                terrGeo,
+                new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true })
+            );
+            terrMesh.receiveShadow = true;
+            terrMesh.castShadow = true;
+            group.add(terrMesh);
+
+            // Solid block skirt underneath terrain so it looks like a proper geological cross-section
+            const skirt = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 0.66, D - 0.02), MAT.bedrock);
+            skirt.position.y = 0.33;
+            group.add(skirt);
+
+            // Add trees on the side ridges
+            const ridgeTrees = [
+                [-2.8, -2.2, 1.0], [-3.2, -0.8, 0.95], [-2.4, 0.3, 0.9],
+                [2.7, -2.3, 1.05], [3.1, -0.9, 0.9], [2.5, 0.4, 0.95],
+                [-3.0, 2.2, 0.85], [3.1, 2.4, 0.85]
+            ];
+            ridgeTrees.forEach(([tx, tz, sc]) => {
+                const ty = getTerrainHeight(tx, tz);
+                const t = createTree(sc, 'pine');
+                t.position.set(tx, ty - 0.05, tz);
+                group.add(t);
+            });
+
+            // Raincloud at the upper valley head
+            const cloud = createCloud(1.0);
+            cloud.position.set(0, 5.5, -2.7);
+            group.add(cloud);
+
+            // Animated Mudflow Surge Particles (InstancedMesh of chunky mud blobs & boulders)
+            const MUD_COUNT = 170;
+            const mudGeo = new THREE.DodecahedronGeometry(0.18, 1);
+            const mudMesh = new THREE.InstancedMesh(mudGeo, MAT.mudThick, MUD_COUNT);
+            const mudData = [];
+            for (let i = 0; i < MUD_COUNT; i++) {
+                mudData.push({
+                    t: Math.random(),
+                    speed: 0.28 + Math.random() * 0.16,
+                    spread: (Math.random() - 0.5) * 2.0, // -1 to 1
+                    size: 0.65 + Math.random() * 0.85,
+                    spin: Math.random() * 6
+                });
+            }
+            group.add(mudMesh);
+
+            // Alluvial Mud Fan Lobe at the valley mouth (grows dynamically!)
+            const fanMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.9, 2.3, 0.18, 18),
+                MAT.mudThick
+            );
+            fanMesh.position.set(0, 0.72, 2.3);
+            fanMesh.scale.set(0.2, 1, 0.2);
+            fanMesh.receiveShadow = true;
+            group.add(fanMesh);
+
+            // 3D Labels
+            addLabel('V Şekilli Dik Vadi', '#f59e0b', new THREE.Vector3(0, 3.6, -2.2));
+            addLabel('Hızlı Çamur Akışı', '#ef4444', new THREE.Vector3(0, 2.1, -0.2));
+            addLabel('Çamur Yelpazesi (Birikme)', '#d97706', new THREE.Vector3(0, 1.35, 2.5));
+
+            const dummy = new THREE.Object3D();
+            let fanGrowth = 0;
+
+            const updateFn = (dt) => {
+                fanGrowth = Math.min(1, fanGrowth + dt * 0.12);
+                const s = 0.25 + fanGrowth * 0.85;
+                fanMesh.scale.set(s, 0.6 + fanGrowth * 0.8, s * 0.9);
+
+                for (let i = 0; i < MUD_COUNT; i++) {
+                    const m = mudData[i];
+                    m.t += m.speed * dt;
+                    if (m.t > 1) m.t = 0;
+
+                    // z travels from -3.1 down to +3.1
+                    const z = -3.1 + m.t * 6.1;
+                    // Width stays narrow inside V-channel (z < 1.1) and fans out wide after z > 1.1
+                    const fanFactor = z > 1.0 ? (z - 1.0) * 0.85 : 0;
+                    const x = m.spread * (0.38 + fanFactor);
+                    const y = getTerrainHeight(x, z) + 0.12;
+
+                    dummy.position.set(x, y, z);
+                    dummy.rotation.set(m.t * 8 + m.spin, m.spin, 0);
+                    // Flatten blobs slightly when they hit the plain
+                    const flatY = z > 1.1 ? 0.55 : 0.85;
+                    dummy.scale.set(m.size, m.size * flatY, m.size * 1.15);
+                    dummy.updateMatrix();
+                    mudMesh.setMatrixAt(i, dummy.matrix);
+                }
+                mudMesh.instanceMatrix.needsUpdate = true;
+            };
+
+            return { group, updateFn };
+        }
+
+        /**
+         * MODE 6: KAYA DÜŞMESİ (Rockfall with Bouncing Physics & Talus Pile)
+         */
+        function buildRockfallMode() {
+            const group = new THREE.Group();
+            const W = 8.6;
+            const D = 5.4;
+            group.add(createPedestal(W, D));
+
+            // Steep Fractured Cliff Face on the Left (-4.3 to -1.2), Talus Apron sloping to Right (+4.3)
+            group.add(createExtrudedLayer([
+                [-4.3, 0], [4.3, 0], [4.3, 0.6], [1.6, 0.6], [-1.0, 1.85], [-1.35, 5.1], [-4.3, 5.1]
+            ], D, MAT.bedrock));
+
+            // Grass cap on cliff top
+            group.add(createExtrudedLayer([
+                [-4.3, 5.1], [-1.35, 5.1], [-1.35, 5.3], [-4.3, 5.3]
+            ], D, MAT.grass));
+
+            // Add jagged cliff ledges and fracture cracks on the vertical cliff face
+            for (let i = 0; i < 6; i++) {
+                const crack = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.08, 1.2 + Math.random() * 1.2, 0.12),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b })
+                );
+                crack.position.set(-1.35 + 0.03, 3.6 + (i % 2) * 0.7, -2.0 + i * 0.8);
+                crack.rotation.z = (Math.random() - 0.5) * 0.25;
+                group.add(crack);
+            }
+
+            // Trees on top of the cliff
+            const ct1 = createTree(0.95, 'pine');
+            ct1.position.set(-3.2, 5.25, -1.2);
+            group.add(ct1);
+            const ct2 = createTree(0.85, 'broad');
+            ct2.position.set(-2.6, 5.25, 1.3);
+            group.add(ct2);
+
+            // Base Talus / Scree Slope Apron
+            const talusBase = createExtrudedLayer([
+                [-1.1, 0.6], [2.2, 0.6], [-1.1, 1.9]
+            ], D - 0.2, MAT.rockLight);
+            group.add(talusBase);
+
+            // Helper: height of ground/talus surface at any X > -1.35
+            function getFloorY(x) {
+                if (x < -1.0) return 1.85;
+                if (x < 2.2) {
+                    const t = (x - (-1.0)) / 3.2;
+                    return 1.85 * (1 - t) + 0.6 * t;
+                }
+                return 0.6;
+            }
+
+            // Physics-driven Falling & Bouncing Angular Rocks
+            const ROCK_COUNT = 22;
+            const rocks = [];
+            for (let i = 0; i < ROCK_COUNT; i++) {
+                const radius = 0.18 + Math.random() * 0.16;
+                const mesh = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(radius, 0),
+                    i % 2 === 0 ? MAT.rockDark : MAT.rockLight
+                );
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                group.add(mesh);
+
+                rocks.push({
+                    mesh,
+                    radius,
+                    delay: i * 0.45,
+                    active: false,
+                    settled: false,
+                    pos: new THREE.Vector3(),
+                    vel: new THREE.Vector3(),
+                    rotVel: new THREE.Vector3()
+                });
+            }
+
+            function spawnRock(r) {
+                r.pos.set(
+                    -1.25 + Math.random() * 0.15,
+                    4.1 + Math.random() * 0.95,
+                    (Math.random() - 0.5) * (D - 1.2)
+                );
+                r.vel.set(0.6 + Math.random() * 0.9, 0.2, (Math.random() - 0.5) * 0.35);
+                r.rotVel.set(Math.random() * 5, Math.random() * 5, -Math.random() * 6);
+                r.active = true;
+                r.settled = false;
+                r.mesh.position.copy(r.pos);
+                r.mesh.visible = true;
+            }
+
+            // Initialize rocks hidden until their staggered release
+            rocks.forEach(r => { r.mesh.visible = false; });
+
+            // 3D Labels
+            addLabel('Çatlaklı Dik Yamaç', '#94a3b8', new THREE.Vector3(-2.4, 5.5, 0.5));
+            addLabel('Serbest Düşme ve Sıçrama', '#ef4444', new THREE.Vector3(-0.3, 3.3, 1.5));
+            addLabel('Moloz / Kaya Yığını', '#f59e0b', new THREE.Vector3(1.8, 1.35, 1.2));
+
+            let localTimer = 0;
+
+            const updateFn = (dt) => {
+                localTimer += dt;
+                const gravity = -11.5;
+
+                // Loop cycle every 13 seconds so classroom can watch continuously
+                if (localTimer > 13.0) {
+                    localTimer = 0;
+                    rocks.forEach(r => {
+                        r.active = false;
+                        r.settled = false;
+                        r.mesh.visible = false;
+                    });
+                }
+
+                for (const r of rocks) {
+                    if (!r.active) {
+                        if (localTimer >= r.delay) spawnRock(r);
+                        continue;
+                    }
+                    if (r.settled) continue;
+
+                    r.vel.y += gravity * dt;
+                    r.pos.addScaledVector(r.vel, dt);
+
+                    // Spin
+                    r.mesh.rotation.x += r.rotVel.x * dt;
+                    r.mesh.rotation.y += r.rotVel.y * dt;
+                    r.mesh.rotation.z += r.rotVel.z * dt;
+
+                    // Floor & talus collision
+                    const floorY = getFloorY(r.pos.x) + r.radius;
+                    if (r.pos.y <= floorY) {
+                        r.pos.y = floorY;
+                        // Bounce with restitution
+                        if (Math.abs(r.vel.y) > 1.2) {
+                            r.vel.y = -r.vel.y * 0.42;
+                            // Kick forward if on talus slope
+                            if (r.pos.x < 2.2) r.vel.x += 0.9;
+                            r.vel.x *= 0.82;
+                        } else {
+                            r.vel.y = 0;
+                            r.vel.x *= 0.88;
+                            r.vel.z *= 0.85;
+                            r.rotVel.multiplyScalar(0.85);
+                            if (Math.abs(r.vel.x) < 0.08) {
+                                r.settled = true;
+                            }
+                        }
+                    }
+
+                    // Keep within diorama right edge
+                    if (r.pos.x > 4.0) {
+                        r.pos.x = 4.0;
+                        r.vel.x *= -0.3;
+                        r.settled = true;
+                    }
+
+                    r.mesh.position.copy(r.pos);
+                }
+            };
+
+            return { group, updateFn };
+        }
+
+        // =========================================================================
+        // 5. SCENE MANAGEMENT & MODE SWITCHING
+        // =========================================================================
+
+        function disposeObject(obj) {
+            obj.traverse(child => {
+                if (child.geometry) child.geometry.dispose();
+                // Keep shared MAT instances alive; only dispose cloned materials if needed
+            });
+        }
+
+        function loadMode(modeId, animateCamera = true) {
+            activeModeId = modeId;
+            simTime = 0;
+
+            // Remove previous diorama
+            if (currentDioramaGroup) {
+                scene.remove(currentDioramaGroup);
+                disposeObject(currentDioramaGroup);
+                currentDioramaGroup = null;
+            }
+            clearLabels();
+
+            // Build selected 3D model
+            let built;
+            switch (modeId) {
+                case 'erozyon': built = buildErosionMode(); break;
+                case 'surunme': built = buildCreepMode(); break;
+                case 'duzlemsel': built = buildPlanarSlideMode(); break;
+                case 'kavisli': built = buildCurvedSlideMode(); break;
+                case 'camur': built = buildMudflowMode(); break;
+                case 'kaya': built = buildRockfallMode(); break;
+                default: built = buildErosionMode();
+            }
+
+            currentDioramaGroup = built.group;
+            activeUpdateFn = built.updateFn;
+            scene.add(currentDioramaGroup);
+
+            // Update UI panels & camera
+            const modeMeta = MODES.find(m => m.id === modeId);
+            updateEducationalCard(modeMeta);
+            updateModeButtonsUI(modeId);
+
+            // Toggle Erosion sliders visibility
+            const erPanel = document.getElementById('erosion-controls');
+            if (modeId === 'erozyon') {
+                erPanel.classList.remove('hidden');
+            } else {
+                erPanel.classList.add('hidden');
+            }
+
+            if (animateCamera && modeMeta) {
+                targetCamPos.set(...modeMeta.camPos);
+                targetControlsPos.set(...modeMeta.camTarget);
+                camLerpActive = true;
+            }
+        }
+
+        function updateEducationalCard(meta) {
+            document.getElementById('info-title').textContent = meta.title;
+            const badge = document.getElementById('info-badge');
+            badge.textContent = meta.badge;
+            badge.className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold ${meta.badgeColor}`;
+            document.getElementById('info-desc').textContent = meta.desc;
+            document.getElementById('info-mechanism').textContent = meta.mechanism;
+            document.getElementById('info-note').textContent = meta.note;
+        }
+
+        function updateModeButtonsUI(activeId) {
+            const buttons = document.querySelectorAll('.mode-btn');
+            buttons.forEach(btn => {
+                const isAct = btn.dataset.mode === activeId;
+                if (isAct) {
+                    btn.className = 'mode-btn flex-shrink-0 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-md transition cursor-pointer';
+                } else {
+                    btn.className = 'mode-btn flex-shrink-0 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold bg-slate-100/90 hover:bg-slate-200 text-slate-700 transition cursor-pointer';
+                }
+            });
+        }
+
+        // =========================================================================
+        // 6. INITIALIZATION & ANIMATION LOOP
+        // =========================================================================
+
+        function init() {
+            try {
+                const container = document.getElementById('canvas-container');
+
+                // Scene
+                scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0xd6e6f5, 0.015);
+
+                // Camera
+                camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+                camera.position.set(0, 8.2, 13.8);
+
+                // Renderer
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.08;
+                container.appendChild(renderer.domElement);
+
+                // OrbitControls (Full 360 rotation, zoom, pan, touch support)
+                controls = new OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.06;
+                controls.maxPolarAngle = Math.PI / 2 - 0.04; // Prevent going underneath the floor
+                controls.minDistance = 5.5;
+                controls.maxDistance = 26;
+                controls.target.set(0, 1.3, 0);
+
+                // Cancel smooth camera auto-lerp if user grabs the camera
+                controls.addEventListener('start', () => { camLerpActive = false; });
+
+                // Studio Lighting
+                const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x8b7355, 0.85);
+                hemiLight.position.set(0, 20, 0);
+                scene.add(hemiLight);
+
+                const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
+                dirLight.position.set(9, 16, 11);
+                dirLight.castShadow = true;
+                dirLight.shadow.mapSize.width = 2048;
+                dirLight.shadow.mapSize.height = 2048;
+                dirLight.shadow.camera.near = 2;
+                dirLight.shadow.camera.far = 42;
+                const d = 9.5;
+                dirLight.shadow.camera.left = -d;
+                dirLight.shadow.camera.right = d;
+                dirLight.shadow.camera.top = d;
+                dirLight.shadow.camera.bottom = -d;
+                dirLight.shadow.bias = -0.0005;
+                scene.add(dirLight);
+
+                const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
+                fillLight.position.set(-10, 8, -8);
+                scene.add(fillLight);
+
+                // Subtle Ground Shadow Receiver Plane
+                const shadowFloor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(60, 60),
+                    new THREE.ShadowMaterial({ opacity: 0.14 })
+                );
+                shadowFloor.rotation.x = -Math.PI / 2;
+                shadowFloor.position.y = -0.46;
+                shadowFloor.receiveShadow = true;
+                scene.add(shadowFloor);
+
+                // Build Mode Selector Buttons
+                const nav = document.getElementById('mode-selector');
+                MODES.forEach(m => {
+                    const btn = document.createElement('button');
+                    btn.className = 'mode-btn';
+                    btn.dataset.mode = m.id;
+                    btn.textContent = m.shortTitle;
+                    btn.addEventListener('click', () => loadMode(m.id, true));
+                    nav.appendChild(btn);
+                });
+
+                // Wire UI Event Listeners
+                setupUIControls();
+
+                // Load initial mode
+                loadMode('erozyon', false);
+
+                // Handle Window Resize
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                // Start Animation Loop
+                let lastTime = performance.now();
+                function animate(now) {
+                    requestAnimationFrame(animate);
+                    const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+                    lastTime = now;
+
+                    // Smooth Camera Transition
+                    if (camLerpActive) {
+                        camera.position.lerp(targetCamPos, 0.08);
+                        controls.target.lerp(targetControlsPos, 0.08);
+                        if (camera.position.distanceTo(targetCamPos) < 0.05) {
+                            camLerpActive = false;
+                        }
+                    }
+
+                    controls.update();
+
+                    if (isPlaying && activeUpdateFn) {
+                        activeUpdateFn(rawDt * simSpeed);
+                    }
+
+                    renderer.render(scene, camera);
+                    updateLabelsProjection();
+                }
+
+                requestAnimationFrame(animate);
+            } catch (err) {
+                console.error('3B Sahne başlatma hatası:', err);
+                const errBox = document.getElementById('error-box');
+                errBox.textContent = '3B sahne yüklenirken bir hata oluştu. Lütfen tarayıcınızın WebGL desteklediğinden emin olun.';
+                errBox.classList.remove('hidden');
+            }
+        }
+
+        function setupUIControls() {
+            // Play / Pause
+            const btnPlay = document.getElementById('btn-play');
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            const textPlay = document.getElementById('text-play');
+
+            btnPlay.addEventListener('click', () => {
+                isPlaying = !isPlaying;
+                if (isPlaying) {
+                    iconPlay.classList.add('hidden');
+                    iconPause.classList.remove('hidden');
+                    textPlay.textContent = 'Duraklat';
+                    btnPlay.classList.replace('bg-sky-600', 'bg-emerald-600');
+                    btnPlay.classList.replace('hover:bg-sky-700', 'hover:bg-emerald-700');
+                } else {
+                    iconPlay.classList.remove('hidden');
+                    iconPause.classList.add('hidden');
+                    textPlay.textContent = 'Başlat';
+                    btnPlay.classList.replace('bg-emerald-600', 'bg-sky-600');
+                    btnPlay.classList.replace('hover:bg-emerald-700', 'hover:bg-sky-700');
+                }
+            });
+
+            // Reset current simulation
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                loadMode(activeModeId, false);
+            });
+
+            // Speed buttons
+            const speedBtns = document.querySelectorAll('.speed-btn');
+            speedBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    simSpeed = parseFloat(btn.dataset.speed);
+                    speedBtns.forEach(b => {
+                        b.className = 'speed-btn px-2 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+                    });
+                    btn.className = 'speed-btn px-2 py-1.5 rounded-lg text-xs font-bold bg-white text-sky-700 shadow-sm transition';
+                });
+            });
+
+            // 3D Labels Toggle
+            const btnLabels = document.getElementById('btn-labels');
+            const textLabels = document.getElementById('text-labels');
+            btnLabels.addEventListener('click', () => {
+                showLabels = !showLabels;
+                textLabels.textContent = showLabels ? 'Açık' : 'Kapalı';
+                activeLabels.forEach(lbl => {
+                    lbl.element.style.display = showLabels ? 'flex' : 'none';
+                });
+                if (showLabels) {
+                    btnLabels.className = 'flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-semibold text-xs sm:text-sm border border-sky-200 transition';
+                } else {
+                    btnLabels.className = 'flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs sm:text-sm border border-slate-200 transition';
+                }
+            });
+
+            // Reset Camera
+            document.getElementById('btn-camera').addEventListener('click', () => {
+                const modeMeta = MODES.find(m => m.id === activeModeId);
+                if (modeMeta) {
+                    targetCamPos.set(...modeMeta.camPos);
+                    targetControlsPos.set(...modeMeta.camTarget);
+                    camLerpActive = true;
+                }
+            });
+
+            // Erosion Sliders
+            const sliderRain = document.getElementById('slider-rain');
+            const valRain = document.getElementById('val-rain');
+            sliderRain.addEventListener('input', (e) => {
+                const v = parseInt(e.target.value, 10);
+                rainIntensity = v / 100;
+                valRain.textContent = `%${v}`;
+            });
+
+            const sliderSlope = document.getElementById('slider-slope');
+            const valSlope = document.getElementById('val-slope');
+            sliderSlope.addEventListener('input', (e) => {
+                slopeAngleDeg = parseInt(e.target.value, 10);
+                valSlope.textContent = `${slopeAngleDeg}°`;
+                // Rebuild erosion hillside with new steepness without resetting camera
+                if (activeModeId === 'erozyon') {
+                    loadMode('erozyon', false);
+                }
+            });
+
+            // Info Panel Collapse (Desktop) & Drawer Toggle (Mobile)
+            const infoPanel = document.getElementById('info-panel');
+            const infoBody = document.getElementById('info-body');
+            const infoChevron = document.getElementById('info-chevron');
+            let isInfoCollapsed = false;
+
+            document.getElementById('info-header').addEventListener('click', () => {
+                if (window.innerWidth < 1024) {
+                    infoPanel.classList.add('hidden');
+                } else {
+                    isInfoCollapsed = !isInfoCollapsed;
+                    infoBody.classList.toggle('hidden', isInfoCollapsed);
+                    infoChevron.style.transform = isInfoCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+            });
+
+            document.getElementById('btn-toggle-info-mobile').addEventListener('click', () => {
+                infoPanel.classList.toggle('hidden');
+                infoBody.classList.remove('hidden');
+            });
+        }
+
+        // Start after window load
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
