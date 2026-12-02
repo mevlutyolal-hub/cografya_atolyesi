@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3B Orojenez: Kıvrım ve Kırık Dağları</title>
+  <style>
+    :root {
+      --ink: #1c2b2d;
+      --muted: #5b6b6d;
+      --line: #d7ded9;
+      --bg: #f4f1ea;
+      --card: #ffffff;
+      --accent: #0e7c86;
+      --accent2: #b4531f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    /* Standart Üst Menü */
+    .topnav {
+      background: #1c2b2d;
+      padding: 10px 18px;
+      border-bottom: 1px solid #2e4245;
+    }
+    .topnav-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 6px 14px;
+      border-radius: 8px;
+      transition: background 0.15s;
+    }
+    .back-btn:hover { background: var(--accent); }
+    .nav-info {
+      color: #b8c7c9;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 18px 50px;
+    }
+    header.top {
+      border-bottom: 3px solid var(--ink);
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.4rem, 3vw, 2.1rem);
+    }
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(20, 40, 40, 0.05);
+    }
+    .panel.pad { padding: 18px; }
+
+    /* 3B Sahne Alanı */
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 440px;
+      background: linear-gradient(180deg, #cfe8f3 0%, #eef4f2 100%);
+      cursor: grab;
+    }
+    .canvas-wrap:active { cursor: grabbing; }
+    .hint-overlay {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      background: rgba(28, 43, 45, 0.78);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    /* Kontroller */
+    .ctrl { padding: 16px 18px; border-top: 1px solid var(--line); }
+    .mode-btns {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid var(--line);
+      background: #f8faf9;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.85rem;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .mode-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    label.lbl {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    label.lbl span { color: var(--accent); }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 26px;
+    }
+    .btnrow {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button.act {
+      border: 1px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 0.83rem;
+      cursor: pointer;
+    }
+    button.act:hover { background: var(--ink); color: #fff; }
+    button.act.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Bilgi Kartları */
+    h2 {
+      font-size: 1rem;
+      margin: 0 0 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+    }
+    .term-box {
+      background: #f7f9f8;
+      border-left: 4px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+    }
+    .term-box.warn { border-left-color: var(--accent2); }
+    .term-box strong { display: block; margin-bottom: 2px; color: var(--ink); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+
+  <nav class="topnav">
+    <div class="topnav-inner">
+      <a href="../index.html" class="back-btn">← Ana Sayfaya Dön</a>
+      <span class="nav-info">10. Sınıf Coğrafya · İç Kuvvetler</span>
+    </div>
+  </nav>
+
+  <div class="wrap">
+    <header class="top">
+      <div class="badge">3 Boyutlu Etkileşimli Model</div>
+      <h1>Orojenez: Kıvrım ve Kırık Dağları</h1>
+      <p class="sub">Yer kabuğu tabakalarının yan basınçlar altındaki davranışını 360° döndürerek ve sıkışma kuvvetini artırarak gözlemleyin.</p>
+    </header>
+
+    <div class="grid">
+      <!-- SOL: 3B Görüntüleyici -->
+      <div class="panel">
+        <div class="canvas-wrap" id="sceneContainer">
+          <div class="hint-overlay">🖱️ / 👆 Döndür: Sürükle · Yakınlaştır: Tekerlek / İki Parmak</div>
+        </div>
+
+        <div class="ctrl">
+          <div class="mode-btns">
+            <button class="mode-btn active" id="btnFold">1. Esnek Tabaka (Kıvrım Dağları)</button>
+            <button class="mode-btn" id="btnFault">2. Sert Tabaka (Kırık Dağları)</button>
+          </div>
+
+          <label class="lbl" for="pressureSlider">
+            YAN BASINÇ KUVVETİ (SIKIŞMA)
+            <span id="pressureVal">%0 (Yatay Tabaka)</span>
+          </label>
+          <input type="range" id="pressureSlider" min="0" max="100" value="0" />
+
+          <div class="btnrow">
+            <button class="act primary" id="animBtn">▶ Basıncı Uygula</button>
+            <button class="act" id="resetCamBtn">🎥 Açıyı Sıfırla</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SAĞ: Kavramlar ve Türkiye Örnekleri -->
+      <div>
+        <div class="panel pad" id="infoPanel">
+          <h2 id="panelTitle">Kıvrım Dağları (Esnek Tortul Tabakalar)</h2>
+          <p style="font-size:0.9rem; margin-top:0;" id="panelDesc">
+            Jeosenklinallerde biriken tortul tabakalar <b>esnek</b> yapıdaysa, levhaların yan basıncına uğradığında kırılmadan kıvrılır.
+          </p>
+
+          <div id="termsFold">
+            <div class="term-box">
+              <strong>Antiklinal (Yükselen Kubbe)</strong>
+              Kıvrılma sonucunda yukarı doğru kubbeleşerek yükselen sırt kısımlarıdır (Dağ sıralarını oluşturur).
+            </div>
+            <div class="term-box warn">
+              <strong>Senklinal (Alçalan Çanak)</strong>
+              Kıvrılma sonucunda aşağı doğru çanaklaşarak çukurda kalan kısımlardır.
+            </div>
+            <table>
+              <tr><th>Türkiye'deki Kıvrım Dağları</th><th>Bölge</th></tr>
+              <tr><td>Kuzey Anadolu Dağları (Kaçkar, Küre, Ilgaz)</td><td>Karadeniz</td></tr>
+              <tr><td>Toros Dağları (Bolkar, Aladağlar, Beydağları)</td><td>Akdeniz</td></tr>
+            </table>
+          </div>
+
+          <div id="termsFault" style="display:none;">
+            <div class="term-box">
+              <strong>Horst (Yükselen Blok)</strong>
+              Sert tabakaların fay hatları boyunca kırılmasıyla yüksekte kalan bloklardır (Kırık dağları).
+            </div>
+            <div class="term-box warn">
+              <strong>Graben (Çöken Blok)</strong>
+              Fay düzlemleri arasında aşağı doğru çöken çöküntü ovalarıdır.
+            </div>
+            <table>
+              <tr><th>Horst (Dağ)</th><th>Graben (Ova)</th></tr>
+              <tr><td>Kaz, Madra, Yunt, Bozdağlar, Aydın</td><td>Edremit, Bakırçay, Gediz, K. ve B. Menderes</td></tr>
+              <tr><td>Nur (Amanos) Dağları</td><td>Amik Ovası</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js Kütüphanesi (CDN) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    (function () {
+      const container = document.getElementById("sceneContainer");
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(8.5, 6.2, 9.5);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 5;
+      controls.maxDistance = 22;
+
+      // Işıklar
+      const ambLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambLight);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.75);
+      dirLight.position.set(10, 18, 12);
+      scene.add(dirLight);
+
+      // Katman Renkleri (Alttan Üste 4 Tortul Tabaka)
+      const layerColors = [0x6d594a, 0xa89b84, 0xc77d48, 0x4f7a42];
+      const layerHeights = [0.6, 0.55, 0.5, 0.35];
+
+      // =====================================================================
+      // 1. GRUP: KIVRIM DAĞLARI (ESNEK TABAKA)
+      // =====================================================================
+      const foldGroup = new THREE.Group();
+      scene.add(foldGroup);
+
+      const segX = 72, segZ = 18;
+      const width = 9, depth = 4.2;
+      const foldMeshes = [];
+
+      let currentY = -1.0;
+      for (let i = 0; i < 4; i++) {
+        const h = layerHeights[i];
+        const geo = new THREE.BoxGeometry(width, h, depth, segX, 1, segZ);
+        geo.translate(0, currentY + h / 2, 0);
+        // Orijinal vertex koordinatlarını sakla
+        const pos = geo.attributes.position;
+        const orig = new Float32Array(pos.array.length);
+        orig.set(pos.array);
+        geo.userData.orig = orig;
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: layerColors[i],
+          roughness: 0.85,
+          metalness: 0.05
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        foldGroup.add(mesh);
+        foldMeshes.push(mesh);
+        currentY += h;
+      }
+
+      // Yan basınç okları (Kırmızı)
+      function createArrow(dirX, posX) {
+        const arrowGroup = new THREE.Group();
+        const shaft = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12, 0.12, 1.1, 12),
+          new THREE.MeshStandardMaterial({ color: 0xc0392b })
+        );
+        shaft.rotation.z = Math.PI / 2;
+        const head = new THREE.Mesh(
+          new THREE.ConeGeometry(0.28, 0.55, 16),
+          new THREE.MeshStandardMaterial({ color: 0xc0392b })
+        );
+        head.rotation.z = dirX > 0 ? -Math.PI / 2 : Math.PI / 2;
+        head.position.x = dirX * 0.75;
+        arrowGroup.add(shaft, head);
+        arrowGroup.position.set(posX, 0.2, 0);
+        return arrowGroup;
+      }
+      const leftArrow = createArrow(1, -5.6);
+      const rightArrow = createArrow(-1, 5.6);
+      scene.add(leftArrow, rightArrow);
+
+      // =====================================================================
+      // 2. GRUP: KIRIK DAĞLARI (HORST - GRABEN, 3 BLOKLU SİSTEM)
+      // =====================================================================
+      const faultGroup = new THREE.Group();
+      faultGroup.visible = false;
+      scene.add(faultGroup);
+
+      // Sol Horst, Orta Graben, Sağ Horst bloklarını oluştur
+      function createFaultBlock(blockW, offsetX) {
+        const blk = new THREE.Group();
+        let yCursor = -1.0;
+        for (let i = 0; i < 4; i++) {
+          const h = layerHeights[i];
+          const g = new THREE.BoxGeometry(blockW, h, depth);
+          g.translate(0, yCursor + h / 2, 0);
+          const m = new THREE.MeshStandardMaterial({ color: layerColors[i], roughness: 0.85 });
+          blk.add(new THREE.Mesh(g, m));
+          yCursor += h;
+        }
+        blk.position.x = offsetX;
+        return blk;
+      }
+
+      const leftHorst = createFaultBlock(2.8, -3.0);
+      const centerGraben = createFaultBlock(3.2, 0);
+      const rightHorst = createFaultBlock(2.8, 3.0);
+      faultGroup.add(leftHorst, centerGraben, rightHorst);
+
+      // Fay çizgisi düzlemleri
+      const faultLineMat = new THREE.MeshBasicMaterial({ color: 0xc0392b, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+      const fPlane1 = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 3.2), faultLineMat);
+      fPlane1.position.set(-1.55, 0.2, depth / 2 + 0.02);
+      fPlane1.rotation.z = -0.18;
+      const fPlane2 = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 3.2), faultLineMat);
+      fPlane2.position.set(1.55, 0.2, depth / 2 + 0.02);
+      fPlane2.rotation.z = 0.18;
+      faultGroup.add(fPlane1, fPlane2);
+
+      // =====================================================================
+      // DEFORMASYON GÜNCELLEME FONKSİYONU
+      // =====================================================================
+      let mode = "fold"; // 'fold' veya 'fault'
+      let pressure = 0;  // 0..100
+
+      function updateDeformation() {
+        const t = pressure / 100; // 0 -> 1
+
+        // Okları yaklaştır
+        leftArrow.position.x = -5.6 + t * 1.1;
+        rightArrow.position.x = 5.6 - t * 1.1;
+
+        if (mode === "fold") {
+          const compressX = 1 - t * 0.22; // Yatayda daralma
+          const amp = t * 1.25;           // Dikeyde kıvrım genliği
+
+          foldMeshes.forEach(mesh => {
+            const pos = mesh.geometry.attributes.position;
+            const orig = mesh.geometry.userData.orig;
+            for (let i = 0; i < pos.count; i++) {
+              const ox = orig[i * 3];
+              const oy = orig[i * 3 + 1];
+              const oz = orig[i * 3 + 2];
+
+              // Sinüs dalgası: Ortada ve kenarlarda Antiklinal, aralarda Senklinal
+              const wave = Math.cos((ox / (width / 2)) * Math.PI * 2);
+              pos.setXYZ(i, ox * compressX, oy + wave * amp, oz);
+            }
+            pos.needsUpdate = true;
+            mesh.geometry.computeVertexNormals();
+          });
+        } else {
+          // Kırık dağları: Horst yükselir, Graben çöker
+          leftHorst.position.y = t * 0.85;
+          rightHorst.position.y = t * 0.85;
+          centerGraben.position.y = -t * 0.85;
+
+          leftHorst.position.x = -3.0 + t * 0.25;
+          rightHorst.position.x = 3.0 - t * 0.25;
+        }
+
+        // Etiket güncelleme
+        const lbl = document.getElementById("pressureVal");
+        if (pressure === 0) {
+          lbl.textContent = "%0 (Yatay Tabaka)";
+        } else if (mode === "fold") {
+          lbl.textContent = `%${pressure} (Antiklinal & Senklinal Oluştu)`;
+        } else {
+          lbl.textContent = `%${pressure} (Horst & Graben Oluştu)`;
+        }
+      }
+
+      // Kontroller
+      const slider = document.getElementById("pressureSlider");
+      const btnFold = document.getElementById("btnFold");
+      const btnFault = document.getElementById("btnFault");
+      const animBtn = document.getElementById("animBtn");
+      let playing = false;
+
+      slider.addEventListener("input", () => {
+        playing = false;
+        animBtn.textContent = "▶ Basıncı Uygula";
+        pressure = Number(slider.value);
+        updateDeformation();
+      });
+
+      btnFold.addEventListener("click", () => {
+        mode = "fold";
+        btnFold.classList.add("active");
+        btnFault.classList.remove("active");
+        foldGroup.visible = true;
+        faultGroup.visible = false;
+        document.getElementById("panelTitle").textContent = "Kıvrım Dağları (Esnek Tortul Tabakalar)";
+        document.getElementById("panelDesc").innerHTML = "Jeosenklinallerde biriken tortul tabakalar <b>esnek</b> yapıdaysa, levhaların yan basıncına uğradığında kırılmadan kıvrılır.";
+        document.getElementById("termsFold").style.display = "block";
+        document.getElementById("termsFault").style.display = "none";
+        updateDeformation();
+      });
+
+      btnFault.addEventListener("click", () => {
+        mode = "fault";
+        btnFault.classList.add("active");
+        btnFold.classList.remove("active");
+        foldGroup.visible = false;
+        faultGroup.visible = true;
+        document.getElementById("panelTitle").textContent = "Kırık Dağları (Sert Tabakalar · Horst-Graben)";
+        document.getElementById("panelDesc").innerHTML = "Eski zamanlarda oluşmuş <b>sert</b> kütleler yan basınca uğradığında esneyemez; fay hatları boyunca kırılarak yükselir veya çöker.";
+        document.getElementById("termsFold").style.display = "none";
+        document.getElementById("termsFault").style.display = "block";
+        updateDeformation();
+      });
+
+      animBtn.addEventListener("click", () => {
+        if (playing) {
+          playing = false;
+          animBtn.textContent = "▶ Basıncı Uygula";
+          return;
+        }
+        if (pressure >= 100) pressure = 0;
+        playing = true;
+        animBtn.textContent = "❚❚ Duraklat";
+      });
+
+      document.getElementById("resetCamBtn").addEventListener("click", () => {
+        camera.position.set(8.5, 6.2, 9.5);
+        controls.target.set(0, 0, 0);
+        controls.update();
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (playing) {
+          pressure += 0.6;
+          if (pressure >= 100) {
+            pressure = 100;
+            playing = false;
+            animBtn.textContent = "▶ Tekrar Oynat";
+          }
+          slider.value = Math.round(pressure);
+          updateDeformation();
+        }
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+  </script>
+</body>
+</html>
