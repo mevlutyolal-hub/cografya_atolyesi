@@ -161,15 +161,18 @@
       color: var(--muted);
     }
     .btn {
-      display: inline-block;
+      display: block;
+      width: 100%;
+      border: none;
       text-align: center;
       text-decoration: none;
       background: var(--accent);
       color: #fff;
       font-weight: 700;
       font-size: 0.88rem;
-      padding: 10px 14px;
+      padding: 11px 14px;
       border-radius: 10px;
+      cursor: pointer;
       transition: background 0.15s;
     }
     .btn:hover { background: var(--accent-dark); }
@@ -188,6 +191,60 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
+    }
+
+    /* Tam Ekran 3B Model Görüntüleyici */
+    #viewerModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #0f172a;
+      flex-direction: column;
+    }
+    #viewerModal.open {
+      display: flex;
+    }
+    .viewer-bar {
+      background: #1c2b2d;
+      color: #fff;
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #2f4548;
+      flex-shrink: 0;
+    }
+    .viewer-back {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .viewer-back:hover {
+      background: var(--accent-dark);
+    }
+    .viewer-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 60%;
+    }
+    #viewerFrame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      flex: 1;
     }
   </style>
 </head>
@@ -211,7 +268,7 @@
         <button class="tab" data-grade="11">11. Sınıf</button>
       </div>
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Konu veya kavram ara (örn. obruk, fay)..." />
+        <input type="text" id="searchInput" placeholder="Konu veya kavram ara (örn. vadi, falez, obruk)..." />
       </div>
     </div>
 
@@ -221,6 +278,15 @@
       <span>Coğrafya Dersi Dijital Öğrenme Materyalleri</span>
       <span>Akıllı Tahta & Mobil Uyumlu</span>
     </footer>
+  </div>
+
+  <!-- Tam Ekran Model Penceresi -->
+  <div id="viewerModal">
+    <div class="viewer-bar">
+      <button class="viewer-back" id="closeViewerBtn">← Ana Sayfaya Dön</button>
+      <span class="viewer-title" id="viewerTitle">Model</span>
+    </div>
+    <iframe id="viewerFrame" src="" allowfullscreen></iframe>
   </div>
 
   <script>
@@ -242,18 +308,58 @@
         aktif: true
       },
       {
-        sinif: "9",
-        tur: "3B Model (Yakında)",
-        baslik: "Dünya'nın Eksen Eğikliği ve Mevsimler",
-        aciklama: "21 Haziran, 21 Aralık ve ekinoks tarihlerinde güneş ışınlarının geliş açısı ve aydınlanma çemberinin 3B görünümü.",
-        dosya: "#",
-        aktif: false
+        sinif: "10",
+        tur: "3B Model + Uygulama",
+        baslik: "Vadi Tipleri (Çentik, Boğaz, Kanyon, Asimetrik, Alüvyal)",
+        aciklama: "5 farklı akarsu vadi tipinin 3B kesit profilleri, oluşum süreçleri ve etkileşimli uygulama modu.",
+        dosya: "modeller/VADİ TİPLERİ.html",
+        aktif: true
+      },
+      {
+        sinif: "10",
+        tur: "3B Model",
+        baslik: "Akarsu Aşındırması ve Denge Profili",
+        aciklama: "Jeolojik zaman boyunca akarsu yatağının ve tüm arazinin aşınarak taban seviyesine (denge profiline) ulaşma süreci.",
+        dosya: "modeller/AKARSU AŞINDIRMASI VE DENGE PROFİLİ.html",
+        aktif: true
+      },
+      {
+        sinif: "10",
+        tur: "3B Model",
+        baslik: "Erozyon ve Kütle Hareketleri",
+        aciklama: "Bitkili-bitkisiz yamaçta erozyon deneyi ile sürünme, düzlemsel/kavisli heyelan, çamur akıntısı ve kaya düşmesi modelleri.",
+        dosya: "modeller/EROZYON VE KÜTLE HAREKETLERİ.html",
+        aktif: true
+      },
+      {
+        sinif: "10",
+        tur: "3B Model",
+        baslik: "Falez (Yalıyar) ve Abrazyon Platformu",
+        aciklama: "Dalga aşındırma oyuğu, kıyı gerilemesi, gelgit seviyesi değişimi ve abrazyon platformu oluşum süreci.",
+        dosya: "modeller/FALEZ VE ABRAZYON PLATFORMU.html",
+        aktif: true
+      },
+      {
+        sinif: "10",
+        tur: "3B Model + Sorular",
+        baslik: "Peribacalarının Oluşum Süreci",
+        aciklama: "Volkanik tüf ve bazalt tabakalarının sel suları ve rüzgârla şekillenerek peribacalarına dönüşümü ve uygulama soruları.",
+        dosya: "modeller/PERİBACASI.html",
+        aktif: true
+      },
+      {
+        sinif: "10",
+        tur: "3B Model + X-Ray",
+        baslik: "Traverten Oluşumu (Pamukkale Tipi)",
+        aciklama: "Fay hattından çıkan kalsiyum bikarbonatlı sıcak suların CO₂ kaybıyla beyaz traverten teraslarını oluşturma süreci.",
+        dosya: "modeller/TRAVERTEN.html",
+        aktif: true
       },
       {
         sinif: "9",
         tur: "3B Model (Yakında)",
-        baslik: "Atmosfer Katmanları ve Sıcaklık Değişimi",
-        aciklama: "Troposferden ekzosfere kadar gaz yoğunluğu, basınç ve sıcaklık profilinin etkileşimli kesiti.",
+        baslik: "Dünya'nın Eksen Eğikliği ve Mevsimler",
+        aciklama: "21 Haziran, 21 Aralık ve ekinoks tarihlerinde güneş ışınlarının geliş açısı ve aydınlanma çemberinin 3B görünümü.",
         dosya: "#",
         aktif: false
       },
@@ -270,9 +376,26 @@
     const grid = document.getElementById("cardsGrid");
     const tabs = document.querySelectorAll(".tab");
     const searchInput = document.getElementById("searchInput");
+    const viewerModal = document.getElementById("viewerModal");
+    const viewerFrame = document.getElementById("viewerFrame");
+    const viewerTitle = document.getElementById("viewerTitle");
+    const closeViewerBtn = document.getElementById("closeViewerBtn");
 
     let aktifSinif = "all";
     let aramaMetni = "";
+
+    function openModel(dosya, baslik) {
+      viewerTitle.textContent = baslik;
+      viewerFrame.src = encodeURI(dosya);
+      viewerModal.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    closeViewerBtn.addEventListener("click", () => {
+      viewerModal.classList.remove("open");
+      viewerFrame.src = "";
+      document.body.style.overflow = "";
+    });
 
     function renderCards() {
       grid.innerHTML = "";
@@ -302,10 +425,13 @@
             <h2>${m.baslik}</h2>
             <p>${m.aciklama}</p>
           </div>
-          <a href="${m.dosya}" class="btn ${m.aktif ? "" : "disabled"}">
+          <button class="btn ${m.aktif ? "" : "disabled"}">
             ${m.aktif ? "Modeli Aç →" : "Hazırlanıyor"}
-          </a>
+          </button>
         `;
+        if (m.aktif) {
+          card.querySelector(".btn").addEventListener("click", () => openModel(m.dosya, m.baslik));
+        }
         grid.appendChild(card);
       });
     }
